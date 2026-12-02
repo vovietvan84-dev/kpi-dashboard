@@ -52,12 +52,13 @@ function model(){
   var teamSet = {}; team.forEach(function(n){ teamSet[n] = 1; });
   var L = TX.listCols, ix = function(n){ return L.indexOf(n); };
   var iC = ix('Mã KH'), iN = ix('Tên KH'), iR = ix('Đại diện KD'), iD = ix('Thứ'), iF = ix('Tần suất'), iG = ix('Nhóm'), iA = ix('Chanté Tết'), iB = ix('Tea365 Tết'), iBoth = ix('Mua cả 2'), iP = ix('Phân loại');
-  var bought = TX.list.map(function(r){ return { c: String(r[iC]), n: r[iN], rep: r[iR], visit: r[iD], freq: r[iF], grp: r[iG] || 'Lẻ', a: +r[iA] || 0, b: +r[iB] || 0, both: +r[iBoth] || 0, cls: r[iP] }; })
+  var G = !!TX.generic, iK = ix('Kênh'), iO = ix('Số đơn'), iV = ix('Doanh số');
+  var bought = TX.list.map(function(r){ return { c: String(r[iC]), n: r[iN], rep: r[iR], visit: r[iD], freq: r[iF], grp: r[iG] || 'Lẻ', a: +r[iA] || 0, b: +r[iB] || 0, both: +r[iBoth] || 0, cls: r[iP], kenh: r[iK], od: +r[iO] || 0, val: +r[iV] || 0 }; })
     .filter(function(x){ return !team.length || teamSet[x.rep]; });
   var bset = {}; bought.forEach(function(x){ bset[x.c] = 1; });
   var ds = {}; (T.dp || []).forEach(function(d){ if (/đại sứ/i.test(d.prog || '') || /đại sứ/i.test(d.src || '')) ds[String(d.c)] = 1; });
   var vip = {}; (T.hv || []).forEach(function(h){ if (/VIP3|VIP5/i.test(h.ty || '')) vip[String(h.c)] = 1; });
-  var cust = (T.cust || []).filter(function(c){ return /off/i.test(c.ch || ''); });
+  var cust = (T.cust || []).filter(function(c){ return G || /off/i.test(c.ch || ''); });
   var custBy = {}; cust.forEach(function(c){ custBy[String(c.c)] = c; });
   bought.forEach(function(x){ var c = custBy[x.c]; if (c){ x.addr = c.addr; x.ward = c.ward; } });
   var notYet = cust.filter(function(c){ return !bset[String(c.c)]; }).map(function(c){
@@ -71,7 +72,7 @@ function model(){
   var sum = (TX.sum || []).map(function(r){ var o = {}; S.forEach(function(n, i){ o[n] = r[i]; }); return o; })
     .filter(function(o){ return !team.length || teamSet[o['Đại diện KD']]; });
   var meta = (K.meta || {}), tm = T.meta || {};
-  return { TX: TX, team: team, bought: bought, notYet: notYet, kp: kp, sum: sum, meta: meta, tmeta: tm, sx: sx };
+  return { TX: TX, G: G, base: G ? 'Tổng KH MCP' : 'Tổng KH OFF', scope: G ? 'MCP' : 'OFF', what: G ? ((meta.focusLabels || {}).xanh || 'Trận Xanh') : 'SP Tết', team: team, bought: bought, notYet: notYet, kp: kp, sum: sum, meta: meta, tmeta: tm, sx: sx };
 }
 
 function scoped(arr, rep){ return rep ? arr.filter(function(x){ return x.rep === rep || x['Đại diện KD'] === rep; }) : arr; }
@@ -79,10 +80,18 @@ function tot(rows, key){ return rows.reduce(function(s, r){ return s + (Number(r
 
 function cards(M, rep){
   var S = scoped(M.sum, rep);
-  var off = tot(S, 'Tổng KH OFF'), buy = tot(S, 'KH có mua'), a = tot(S, 'Chanté Tết'), b = tot(S, 'Tea365 Tết'), both = tot(S, 'Mua cả 2');
+  var off = tot(S, M.base), buy = tot(S, 'KH có mua'), a = tot(S, 'Chanté Tết'), b = tot(S, 'Tea365 Tết'), both = tot(S, 'Mua cả 2');
   var reps = rep ? [rep] : M.team; var ct = 0, th = 0; reps.forEach(function(n){ var k = M.kp[n]; if (k){ ct += k.ct; th += k.th; } });
   var kpiPct = ct ? th / ct : 0, cov = off ? buy / off : 0;
   function card(lbl, val, sub, cls, bar){ return '<div class="tx-card ' + (cls || '') + '"><span>' + lbl + '</span><strong>' + val + '</strong><small>' + sub + '</small>' + (bar != null ? '<div class="tx-bar"><i style="width:' + Math.min(100, Math.max(0, bar * 100)).toFixed(1) + '%"></i></div>' : '') + '</div>'; }
+  if (M.G) { var dsb = tot(S, 'Đại Sứ mua'), vb = tot(S, 'VIP3-5 mua'), lb = tot(S, 'Lẻ mua');
+    return '<div class="tx-cards">' +
+      card('ASO Trận Xanh (KPI)', ct ? pc(kpiPct) : 'Thiếu dữ liệu', 'TH ' + nf(th) + ' / CT ' + nf(ct) + ' · sheet KPI THÁNG', ct ? tone(kpiPct) : '', ct ? kpiPct : null) +
+      card('KH MCP có mua', nf(buy), 'trên ' + nf(off) + ' KH MCP · ' + pc(cov), '', cov) +
+      card('Đại Sứ có mua', nf(dsb), pc(buy ? dsb / buy : 0) + ' KH đã mua') +
+      card('VIP3-5 có mua', nf(vb), pc(buy ? vb / buy : 0) + ' KH đã mua') +
+      card('Lẻ có mua', nf(lb), pc(buy ? lb / buy : 0) + ' KH đã mua') +
+      card('KH MCP chưa mua', nf(Math.max(0, off - buy)), 'Ưu tiên Đại Sứ → VIP3-5 → Lẻ') + '</div>'; }
   return '<div class="tx-cards">' +
     card('ASO Trận Xanh (KPI)', ct ? pc(kpiPct) : 'Thiếu dữ liệu', 'TH ' + nf(th) + ' / CT ' + nf(ct) + ' · sheet KPI THÁNG', ct ? tone(kpiPct) : '', ct ? kpiPct : null) +
     card('KH OFF có mua', nf(buy), 'trên ' + nf(off) + ' KH OFF MCP · ' + pc(cov), '', cov) +
@@ -94,34 +103,34 @@ function cards(M, rep){
 }
 
 function insight(M, rep){
-  var rows = scoped(M.sum, rep).map(function(o){ var k = M.kp[o['Đại diện KD']] || {ct:0, th:0}; return { n: o['Đại diện KD'], cov: (+o['Tổng KH OFF']) ? (+o['KH có mua']) / (+o['Tổng KH OFF']) : 0, buy: +o['KH có mua'] || 0, pct: k.ct ? k.th / k.ct : 0, ct: k.ct, th: k.th }; });
+  var rows = scoped(M.sum, rep).map(function(o){ var k = M.kp[o['Đại diện KD']] || {ct:0, th:0}; return { n: o['Đại diện KD'], cov: (+o[M.base]) ? (+o['KH có mua']) / (+o[M.base]) : 0, buy: +o['KH có mua'] || 0, pct: k.ct ? k.th / k.ct : 0, ct: k.ct, th: k.th }; });
   if (!rows.length) return '';
   var red = rows.filter(function(r){ return r.ct && r.pct < 0.8; }), best = rows.slice().sort(function(a, b){ return b.cov - a.cov; })[0], worst = rows.slice().sort(function(a, b){ return a.cov - b.cov; })[0];
   var ny = scoped(M.notYet, rep), dsLeft = ny.filter(function(x){ return x.grp === 'Đại Sứ'; }).length, vipLeft = ny.filter(function(x){ return x.grp === 'VIP3-5'; }).length;
   var s = [];
   if (!rep) s.push('<b>' + red.length + '/' + rows.length + ' ĐDKD</b> dưới 80% CT ASO Trận Xanh (KPI THÁNG).');
-  if (!rep && best) s.push('Độ phủ KH OFF cao nhất: <b>' + esc(best.n) + '</b> ' + pc(best.cov) + ' · thấp nhất: <b>' + esc(worst.n) + '</b> ' + pc(worst.cov) + '.');
-  s.push('Còn <b>' + nf(dsLeft) + ' KH Đại Sứ</b> và <b>' + nf(vipLeft) + ' KH VIP3-5</b> chưa mua SP Tết — nên đi trước theo lịch tuyến.');
+  if (!rep && best) s.push('Độ phủ KH ' + M.scope + ' cao nhất: <b>' + esc(best.n) + '</b> ' + pc(best.cov) + ' · thấp nhất: <b>' + esc(worst.n) + '</b> ' + pc(worst.cov) + '.');
+  s.push('Còn <b>' + nf(dsLeft) + ' KH Đại Sứ</b> và <b>' + nf(vipLeft) + ' KH VIP3-5</b> chưa mua ' + esc(M.what) + ' — nên đi trước theo lịch tuyến.');
   return '<div class="tx-insight">💡 ' + s.join(' ') + '</div>';
 }
 
 function repTable(M, rep){
   var rows = scoped(M.sum, rep);
   if (!rows.length) return '<p class="tx-note">Thiếu dữ liệu: không có dòng tổng hợp ĐDKD trong sheet Trận Xanh.</p>';
-  var r2 = rows.map(function(o){ var k = M.kp[o['Đại diện KD']] || {ct:0, th:0}; return { o: o, ct: k.ct, th: k.th, pct: k.ct ? k.th / k.ct : 0, cov: (+o['Tổng KH OFF']) ? (+o['KH có mua']) / (+o['Tổng KH OFF']) : 0 }; })
+  var r2 = rows.map(function(o){ var k = M.kp[o['Đại diện KD']] || {ct:0, th:0}; return { o: o, ct: k.ct, th: k.th, pct: k.ct ? k.th / k.ct : 0, cov: (+o[M.base]) ? (+o['KH có mua']) / (+o[M.base]) : 0 }; })
     .sort(function(a, b){ return a.pct - b.pct || a.cov - b.cov; });
-  var cols = ['Tổng KH OFF', 'KH có mua', 'Chanté Tết', 'Tea365 Tết', 'Mua cả 2', 'Đại Sứ mua', 'VIP3-5 mua', 'Lẻ mua', 'Đại Sứ + VIP3-5 mua cả 2'];
+  var cols = ['Tổng KH OFF', 'Tổng KH MCP', 'KH có mua', 'Chanté Tết', 'Tea365 Tết', 'Mua cả 2', 'Đại Sứ mua', 'VIP3-5 mua', 'Lẻ mua', 'Đại Sứ + VIP3-5 mua cả 2'];
   cols = cols.filter(function(c){ return M.TX.sumCols.indexOf(c) >= 0; });
-  var h = '<div class="tx-wrap"><table><thead><tr><th>ĐDKD</th><th>CT ASO</th><th>TH ASO</th><th>% đạt</th>' + cols.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '<th>% KH OFF có mua</th></tr></thead><tbody>';
+  var h = '<div class="tx-wrap"><table><thead><tr><th>ĐDKD</th><th>CT ASO</th><th>TH ASO</th><th>% đạt</th>' + cols.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '<th>% KH ' + M.scope + ' có mua</th></tr></thead><tbody>';
   var T = { ct: 0, th: 0 }; cols.forEach(function(c){ T[c] = 0; });
   r2.forEach(function(x){
     T.ct += x.ct; T.th += x.th; cols.forEach(function(c){ T[c] += Number(x.o[c]) || 0; });
     h += '<tr><td>' + esc(x.o['Đại diện KD']) + '</td><td>' + nf(x.ct) + '</td><td>' + nf(x.th) + '</td><td class="bg-' + (x.ct ? tone(x.pct) : '') + ' c-' + (x.ct ? tone(x.pct) : '') + '">' + (x.ct ? pc(x.pct) : '–') + '</td>' +
       cols.map(function(c){ return '<td>' + nf(x.o[c]) + '</td>'; }).join('') + '<td>' + pc(x.cov) + '</td></tr>';
   });
-  if (r2.length > 1){ var tp = T.ct ? T.th / T.ct : 0, tc = T['Tổng KH OFF'] ? T['KH có mua'] / T['Tổng KH OFF'] : 0;
+  if (r2.length > 1){ var tp = T.ct ? T.th / T.ct : 0, tc = T[M.base] ? T['KH có mua'] / T[M.base] : 0;
     h += '<tr class="tot"><td>TỔNG TEAM (' + r2.length + ')</td><td>' + nf(T.ct) + '</td><td>' + nf(T.th) + '</td><td class="c-' + tone(tp) + '">' + pc(tp) + '</td>' + cols.map(function(c){ return '<td>' + nf(T[c]) + '</td>'; }).join('') + '<td>' + pc(tc) + '</td></tr>'; }
-  return h + '</tbody></table></div><div class="tx-note">CT/TH ASO lấy từ sheet KPI THÁNG (ASO Trận Xanh). % đạt = TH ÷ CT — xanh ≥100%, vàng 80–99%, đỏ &lt;80%. Các cột còn lại lấy nguyên từ bảng "Tổng hợp theo ĐDKD" của sheet Trận Xanh. % KH OFF có mua = KH có mua ÷ Tổng KH OFF. Xếp từ % đạt thấp lên cao.</div>';
+  return h + '</tbody></table></div><div class="tx-note">CT/TH ASO lấy từ sheet KPI THÁNG (ASO Trận Xanh). % đạt = TH ÷ CT — xanh ≥100%, vàng 80–99%, đỏ &lt;80%. ' + (M.G ? 'Các cột còn lại tính từ đơn hàng (061 new) và MCP: KH có mua = quầy MCP có đơn ' + esc(M.what) + ' trong tháng.' : 'Các cột còn lại lấy nguyên từ bảng "Tổng hợp theo ĐDKD" của sheet Trận Xanh.') + ' % KH ' + M.scope + ' có mua = KH có mua ÷ ' + esc(M.base) + '. Xếp từ % đạt thấp lên cao.</div>';
 }
 
 function grpTag(g){ return '<span class="tx-tag ' + (g === 'Đại Sứ' ? 't-ds' : g === 'VIP3-5' ? 't-vip' : 't-le') + '">' + esc(g) + '</span>'; }
@@ -146,7 +155,10 @@ function custPanel(M, rep){
     '<div class="tx-seg">' + seg('grp', 'all', 'Tất cả nhóm') + seg('grp', 'Đại Sứ', 'Đại Sứ') + seg('grp', 'VIP3-5', 'VIP3-5') + seg('grp', 'Lẻ', 'Lẻ') + '</div></div>' +
     '<div class="tx-tools"><div class="tx-seg">' + seg('day', 'all', 'Cả tuần') + days.map(function(d){ return seg('day', d, d); }).join('') + '</div>' +
     '<input class="tx-q" id="txQ" placeholder="Tìm tên KH, mã KH, ĐDKD, địa chỉ…" value="' + esc(UI.q) + '"><button class="tx-btn" type="button" id="txExport">⇩ Xuất Excel</button></div>';
-  if (UI.list === 'bought'){
+  if (UI.list === 'bought' && M.G){
+    h += '<div class="tx-wrap"><table><thead><tr><th>Khách hàng</th><th class="l">Nhóm</th><th class="l">ĐDKD</th><th class="l">Thứ</th><th class="l">TS</th><th class="l">Kênh</th><th>Số đơn</th><th>Doanh số (k)</th></tr></thead><tbody>' +
+      show.map(function(x){ return '<tr><td>' + esc(x.n) + '<br><small style="color:#8a837d;font-weight:500">' + esc(x.c) + (x.addr ? ' · ' + esc(x.addr) : '') + '</small></td><td class="l">' + grpTag(x.grp) + '</td><td class="l">' + esc(x.rep) + '</td><td class="l">' + esc(x.visit) + '</td><td class="l">' + esc(x.freq) + '</td><td class="l">' + esc(x.kenh || '') + '</td><td>' + nf(x.od) + '</td><td>' + nf(x.val / 1000) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  } else if (UI.list === 'bought'){
     h += '<div class="tx-wrap"><table><thead><tr><th>Khách hàng</th><th class="l">Nhóm</th><th class="l">ĐDKD</th><th class="l">Thứ</th><th class="l">TS</th><th>Chanté Tết</th><th>Tea365 Tết</th><th class="l">Phân loại</th></tr></thead><tbody>' +
       show.map(function(x){ return '<tr><td>' + esc(x.n) + '<br><small style="color:#8a837d;font-weight:500">' + esc(x.c) + (x.addr ? ' · ' + esc(x.addr) : '') + '</small></td><td class="l">' + grpTag(x.grp) + '</td><td class="l">' + esc(x.rep) + '</td><td class="l">' + esc(x.visit) + '</td><td class="l">' + esc(x.freq) + '</td><td>' + (x.a ? '<span class="ok">✓</span>' : '<span class="no">–</span>') + '</td><td>' + (x.b ? '<span class="ok">✓</span>' : '<span class="no">–</span>') + '</td><td class="l">' + esc(x.cls) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   } else {
@@ -155,7 +167,7 @@ function custPanel(M, rep){
   }
   if (!L.length) h += '<p class="tx-note">Không có khách hàng phù hợp bộ lọc.</p>';
   if (L.length > show.length) h += '<button type="button" class="tx-more" id="txMore">Xem thêm (' + nf(show.length) + '/' + nf(L.length) + ')</button>';
-  h += '<div class="tx-note">' + (UI.list === 'bought' ? 'Danh sách KH OFF đã mua lấy từ sheet Trận Xanh.' : 'KH chưa mua = KH kênh Off Premise trong MCP chưa có trong danh sách đã mua. Nhóm: Đại Sứ (chương trình Đại Sứ ở T.Bày) → VIP3-5 (VIP3/VIP5) → Lẻ. DS tháng = doanh số tháng hiện tại của quầy (nghìn đồng).') + '</div>';
+  h += '<div class="tx-note">' + (UI.list === 'bought' ? (M.G ? 'KH MCP có đơn ' + esc(M.what) + ' trong tháng (từ 061 new, không tính hàng KM, bỏ đơn hủy).' : 'Danh sách KH OFF đã mua lấy từ sheet Trận Xanh.') : 'KH chưa mua = KH ' + (M.G ? 'MCP (ON + OFF)' : 'kênh Off Premise trong MCP') + ' chưa có trong danh sách đã mua. Nhóm: Đại Sứ (chương trình Đại Sứ ở T.Bày) → VIP3-5 (VIP3/VIP5) → Lẻ. DS tháng = doanh số tháng hiện tại của quầy (nghìn đồng).') + '</div>';
   return h;
 }
 
@@ -164,7 +176,7 @@ function exportExcel(M, rep){
     var L = custRows(M, rep), wb = XLSX.utils.book_new();
     var S = scoped(M.sum, rep).map(function(o){ var k = M.kp[o['Đại diện KD']] || {ct:0, th:0}; var r = { 'ĐDKD': o['Đại diện KD'], 'CT ASO Trận Xanh': k.ct, 'TH ASO Trận Xanh': k.th, '% đạt': k.ct ? k.th / k.ct : 0 }; M.TX.sumCols.forEach(function(c){ if (c !== 'Đại diện KD') r[c] = o[c]; }); return r; });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(S), 'Tổng hợp ĐDKD');
-    var rows = L.map(function(x){ return UI.list === 'bought' ? { 'Mã KH': x.c, 'Tên KH': x.n, 'Nhóm': x.grp, 'ĐDKD': x.rep, 'Thứ': x.visit, 'Tần suất': x.freq, 'Chanté Tết': x.a, 'Tea365 Tết': x.b, 'Mua cả 2': x.both, 'Phân loại': x.cls, 'Địa chỉ': x.addr || '' } : { 'Mã KH': x.c, 'Tên KH': x.n, 'Nhóm': x.grp, 'ĐDKD': x.rep, 'Thứ': x.visit, 'Tần suất': x.freq, 'Phường/Xã': x.ward || '', 'Địa chỉ': x.addr || '', 'DS tháng': x.ds3 || 0 }; });
+    var rows = L.map(function(x){ return (UI.list === 'bought' && M.G) ? { 'Mã KH': x.c, 'Tên KH': x.n, 'Nhóm': x.grp, 'ĐDKD': x.rep, 'Thứ': x.visit, 'Tần suất': x.freq, 'Kênh': x.kenh || '', 'Số đơn': x.od, 'Doanh số': x.val, 'Địa chỉ': x.addr || '' } : UI.list === 'bought' ? { 'Mã KH': x.c, 'Tên KH': x.n, 'Nhóm': x.grp, 'ĐDKD': x.rep, 'Thứ': x.visit, 'Tần suất': x.freq, 'Chanté Tết': x.a, 'Tea365 Tết': x.b, 'Mua cả 2': x.both, 'Phân loại': x.cls, 'Địa chỉ': x.addr || '' } : { 'Mã KH': x.c, 'Tên KH': x.n, 'Nhóm': x.grp, 'ĐDKD': x.rep, 'Thứ': x.visit, 'Tần suất': x.freq, 'Phường/Xã': x.ward || '', 'Địa chỉ': x.addr || '', 'DS tháng': x.ds3 || 0 }; });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), UI.list === 'bought' ? 'KH đã mua' : 'KH chưa mua');
     XLSX.writeFile(wb, 'Tran_Xanh_' + (rep ? rep.replace(/\s+/g, '_') + '_' : '') + (UI.list === 'bought' ? 'da_mua' : 'chua_mua') + '.xlsx');
   };
@@ -181,7 +193,7 @@ window.renderTranXanh = function(){
   var sku = Object.keys(M.TX.sku || {}).map(function(k){ return '<b>' + esc(k) + '</b>: ' + esc((M.TX.sku[k] || []).join(', ')); }).join(' · ');
   root.innerHTML = '<section id="tran-xanh"><div class="tx-hero"><div><small>SALES INTELLIGENCE · ' + esc(rep ? rep.toUpperCase() : 'TEAM SS VĂN') + '</small><h2>' + esc(M.TX.title || 'TRẬN XANH') + '</h2><p>' + esc(M.TX.note || '') + '</p></div><div class="tx-time"><b>' + esc(upd) + '</b><span>' + (el && wd ? el + '/' + wd + ' ngày làm việc · tiến độ ' + pc(el / wd) : '') + '</span></div></div>' +
     cards(M, rep) + insight(M, rep) +
-    '<div class="tx-panel"><div class="tx-head"><div><h3>TỔNG HỢP THEO ĐDKD</h3><p>ASO Trận Xanh theo KPI THÁNG và độ phủ KH OFF mua SP Tết</p></div><span class="tx-pill">' + (rep ? '1 ĐDKD' : nf(M.team.length) + ' ĐDKD') + '</span></div>' + repTable(M, rep) + '</div>' +
+    '<div class="tx-panel"><div class="tx-head"><div><h3>TỔNG HỢP THEO ĐDKD</h3><p>ASO Trận Xanh theo KPI THÁNG và độ phủ KH ' + M.scope + ' mua ' + esc(M.what) + '</p></div><span class="tx-pill">' + (rep ? '1 ĐDKD' : nf(M.team.length) + ' ĐDKD') + '</span></div>' + repTable(M, rep) + '</div>' +
     '<div class="tx-panel"><div class="tx-head"><div><h3>DANH SÁCH KHÁCH HÀNG</h3><p>Lọc theo nhóm, thứ viếng thăm · chưa mua xếp ưu tiên Đại Sứ → VIP3-5 → Lẻ</p></div></div>' + custPanel(M, rep) + '</div>' +
     (sku ? '<div class="tx-note">Mã SP Tết đang tính: ' + sku + '</div>' : '') + '</section>';
   bind(M, rep);

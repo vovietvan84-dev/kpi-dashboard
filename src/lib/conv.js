@@ -106,7 +106,14 @@
     Object.values(OUT).forEach(o => { o.p = parOf(o); });
     const f2u = outs.filter(o => /^F2$/i.test(o.f) && !o.p).length; if (f2u) warn.push(`${f2u} KH tần suất F2 chưa xác định được tuần chẵn/lẻ (chưa có đơn trong T8 và T11) — chưa tính vào KH tuyến ngày`);
     const onRoute = (o, dd) => { const dw = dowOf([+dd, MON, YEAR]); if (!days(o.v).includes(dw)) return false; if (o.p === 'Both') return true; return o.p === (isoWk([+dd, MON, YEAR]) % 2 ? 'Odd Week' : 'Even Week'); };
-    const isTV = l => /hạt nêm/i.test(l.sn) && /ngọt thanh/i.test(l.sn);
+    // Trận Xanh / Trận Vàng đổi theo tháng → đọc nội dung từ tiêu đề cột KPI THÁNG
+    const focusDesc = h => { h = str(h).split('\n')[0]; const i = h.indexOf(':'); return (i >= 0 ? h.slice(i + 1) : '').split(/\s+[–-]\s+CT\b/)[0].trim(); };
+    const TVH = str(C.tv >= 0 ? H1[C.tv] : ''), TXH = str(C.tx >= 0 ? H1[C.tx] : '');
+    const FOCUS = { xanh: focusDesc(TXH), vang: focusDesc(TVH) };
+    const isTV = (!TVH || /hạt nêm/i.test(TVH)) ? (l => /hạt nêm/i.test(l.sn) && /ngọt thanh/i.test(l.sn))
+      : /tea\s?365/i.test(TVH) && /lài/i.test(TVH) ? (l => /tea\s?365/i.test(l.sn) && /lài/i.test(l.sn) && /chanh/i.test(l.sn) && l.v > 0)
+      : (l => false);
+    const isTX = /coffee|cà phê/i.test(TXH) ? (l => l.sub === 'Coffee' && l.v > 0) : null;
     const isTea = l => /tea\s?365/i.test(l.sn) || /tea 365/i.test(l.g);
     const DDS = [...new Set(L.map(l => l.dd))].sort().filter(dd => dowOf([+dd, MON, YEAR]) !== 'CN');
     if (!L.length) warn.push('Sheet 061 new không có đơn của team');
@@ -283,7 +290,7 @@
       wards.forEach(w => { const ow = os.filter(o => o.w === w), cs = new Set(ow.map(o => o.c)); const lw = ls.filter(l => cs.has(l.c)); if (!ow.length) return; const og = {}; ow.forEach(o => { const g = gk2(o); const z = og[g] = og[g] || [0, 0, 0]; z[0]++; if (bought(o.c)) { z[1]++; z[2] += OS[o.c].ds; } });
         const onW = ow.filter(o => o.ch === 'ON'), offW = ow.filter(o => o.ch === 'OFF'); const ontW = {}; ON7.forEach(t => { const a = onW.filter(o => norm(o.l3) === norm(t) || norm(o.l2) === norm(t)); ontW[t] = [a.length, a.filter(o => bought(o.c)).length]; });
         const ch3 = a => { const c = chan(a); return [c.pc, c.lines, c.ds]; }; const cats = {}; lw.forEach(l => { if (l.v > 0) cats[l.sub] = (cats[l.sub] || 0) + l.v; });
-        OVW.push({ w, rep: name, tree: tree(null, lw), vip: { VIPSI: og.VIPSI || [0, 0, 0], VIP3: og.VIP3 || [0, 0, 0], VIP5: og.VIP5 || [0, 0, 0], LE: og.LE || [0, 0, 0], ON: og.ON || [0, 0, 0] }, onoff: { on: [onW.length, onW.filter(o => bought(o.c)).length, new Set(lw.filter(l => l.ch === 'ON' && l.v > 0).map(l => l.id)).size, onW.filter(o => OS[o.c]?.tea > 0).length, 0], off: [offW.length, offW.filter(o => bought(o.c)).length, new Set(lw.filter(l => l.ch === 'OFF' && l.v > 0).map(l => l.id)).size] }, ont: ontW, ontAso: sum(Object.values(ontW), z => z[1]), chn: { all: ch3(lw), xm: ch3(lw.filter(l => !XM(l.sub))), offall: ch3(lw.filter(l => l.ch === 'OFF')), off: ch3(lw.filter(l => l.ch === 'OFF' && !XM(l.sub))), on: ch3(lw.filter(l => l.ch === 'ON')), meat: ch3(lw.filter(l => l.sub === 'Processed Meats')) }, cats, xanh: 0, vang: new Set(lw.filter(isTV).map(l => l.c)).size, tea: new Set(lw.filter(l => isTea(l) && l.v > 0).map(l => l.c)).size }); });
+        OVW.push({ w, rep: name, tree: tree(null, lw), vip: { VIPSI: og.VIPSI || [0, 0, 0], VIP3: og.VIP3 || [0, 0, 0], VIP5: og.VIP5 || [0, 0, 0], LE: og.LE || [0, 0, 0], ON: og.ON || [0, 0, 0] }, onoff: { on: [onW.length, onW.filter(o => bought(o.c)).length, new Set(lw.filter(l => l.ch === 'ON' && l.v > 0).map(l => l.id)).size, onW.filter(o => OS[o.c]?.tea > 0).length, 0], off: [offW.length, offW.filter(o => bought(o.c)).length, new Set(lw.filter(l => l.ch === 'OFF' && l.v > 0).map(l => l.id)).size] }, ont: ontW, ontAso: sum(Object.values(ontW), z => z[1]), chn: { all: ch3(lw), xm: ch3(lw.filter(l => !XM(l.sub))), offall: ch3(lw.filter(l => l.ch === 'OFF')), off: ch3(lw.filter(l => l.ch === 'OFF' && !XM(l.sub))), on: ch3(lw.filter(l => l.ch === 'ON')), meat: ch3(lw.filter(l => l.sub === 'Processed Meats')) }, cats, xanh: isTX ? new Set(lw.filter(isTX).map(l => l.c)).size : 0, vang: new Set(lw.filter(isTV).map(l => l.c)).size, tea: new Set(lw.filter(l => isTea(l) && l.v > 0).map(l => l.c)).size }); });
       // mtn reps
       const day = {}, mix = {}; DDS.forEach(dd => { const a = ls.filter(l => l.dd === dd && !l.km && l.v > 0); if (!a.length) return; day[dd] = sum(a, l => l.v); const ngd = {}, nh = {}; a.forEach(l => { ngd[l.sub] = (ngd[l.sub] || 0) + l.v; const b = l.br !== 'Khác' ? l.br : brandOf(l.g); nh[b] = (nh[b] || 0) + l.v; }); const ords = new Set(a.map(l => l.id));
         mix[dd] = { ng: ngd, nh, ord: ords.size, ordx: new Set(a.filter(l => !XM(l.sub)).map(l => l.id)).size, ln: a.length, pc: new Set(a.map(l => l.c)).size, pon: new Set(a.filter(l => l.ch === 'ON').map(l => l.id)).size, tv: new Set(a.filter(isTV).map(l => l.c)).size, tx: 0 }; });
@@ -358,8 +365,8 @@
       foundationMetrics: [
         { label: 'Doanh số & tiến độ', targetKey: 'target', actualKey: 'actual', unit: 'money', reward: `Đạt 100% • Lương ${salesV}` },
         { label: 'Active ASO MCP OFF + ON', targetKey: 'activeTarget', actualKey: 'activeActual', unit: 'number', reward: `Đạt trên ${aThr}% • Lương ${rw('aAll', '1.040.000đ')}` },
-        { label: 'ASO Trận Xanh • Điểm lẻ bao phủ SP Tết', targetKey: 'teaGreenTarget', actualKey: 'teaGreenActual', unit: 'number', reward: `Đạt 100%: ${rw('tx', '1.000.000đ')}` },
-        { label: 'ASO Trận Vàng • Hạt nêm Chinsu Ngọt Thanh', targetKey: 'homeyYellowTarget', actualKey: 'homeyYellowActual', unit: 'number', reward: `Đạt 100%: ${rw('tv', '800.000đ')}` },
+        { label: 'ASO Trận Xanh • ' + (FOCUS.xanh || 'Điểm lẻ bao phủ SP Tết'), targetKey: 'teaGreenTarget', actualKey: 'teaGreenActual', unit: 'number', reward: `Đạt 100%: ${rw('tx', '1.000.000đ')}` },
+        { label: 'ASO Trận Vàng • ' + (FOCUS.vang || 'Hạt nêm Chinsu Ngọt Thanh'), targetKey: 'homeyYellowTarget', actualKey: 'homeyYellowActual', unit: 'number', reward: `Đạt 100%: ${rw('tv', '800.000đ')}` },
         { label: 'PC OFF • 65% MCP', targetKey: 'pcTarget', actualKey: 'pcActual', unit: 'number', reward: `Đạt 100% • Lương ${rw('pOff', '2.200.000đ')}` },
         { label: 'LPPC trừ Meat & Beer', targetValue: lCt, actualKey: 'lppcSalary', aggregation: 'average', unit: 'decimal', reward: `Mức 1: ≥${String(lCt).replace('.', ',')} • ${rw('lp', '2.000.000đ')}` },
         { label: 'LPPC Meat', targetValue: mCt, actualKey: 'lppcMeat', aggregation: 'average', unit: 'decimal', reward: `Mức 1: LPPC Meat từ ${String(mCt).replace('.', ',')} • ${rw('lm', '400.000đ')}` },
@@ -371,7 +378,7 @@
       comboPrograms: [{ key: 'comboOff', label: 'Combo OFF VIP1', sourceLabel: 'Bill ≥800K, có ≥100K 4 nhãn (Chinsu, Nam Ngư, Kokomi, Chanté)' }, { key: 'comboOn', label: 'Combo ON Tea/Amazon', sourceLabel: 'Bill BEV ≥250K + ≥80K Tea365 / Wake up 247 Amazon' }, { key: 'comboNh', label: 'Combo Nhà hàng VIP2 · VIP3', sourceLabel: 'Gia vị ≥500K + 200K Nam Ngư STK (hoặc 400K + 32K TTT Nhị Ca)' }],
       teams: [TEAM], scopeLabel: 'Team SS Văn', multiTeam: false, detailAvailability: { display: { [TEAM]: true }, mbs: { [TEAM]: true }, growth: { [TEAM]: true } },
       bonusScope: 'Team SS Văn', displaySource: 'T.Bày • danh sách KH trưng bày • BỘ CHỤP / BỘ ĐẠT', foundationRecalculation: { reason: 'PC, Line và LPPC nền tảng tính từ sheet 061 new (kênh OFF, trừ Meat & Bia).', sourceColumns: {}, fields: [], reps: [] },
-      ordAsOf: `${YEAR}-${p2(MON)}-${DDS[DDS.length - 1] || p2(td[0])}`, pcOnNote: 'PC ON lấy từ KPI THÁNG (cột PC ON).', comboNames: ['Combo OFF VIP1', 'Combo ON + Nhà hàng'], teaGreenLabel: 'ASO Trận Xanh • Điểm lẻ bao phủ SP Tết', bonusSchema: TPL.meta.bonusSchema,
+      ordAsOf: `${YEAR}-${p2(MON)}-${DDS[DDS.length - 1] || p2(td[0])}`, pcOnNote: 'PC ON lấy từ KPI THÁNG (cột PC ON).', comboNames: ['Combo OFF VIP1', 'Combo ON + Nhà hàng'], teaGreenLabel: 'ASO Trận Xanh • ' + (FOCUS.xanh || 'Điểm lẻ bao phủ SP Tết'), focusLabels: { xanh: FOCUS.xanh || 'Focus Tết', vang: FOCUS.vang || 'Hạt nêm Chinsu', xanhFull: TXH, vangFull: TVH }, bonusSchema: TPL.meta.bonusSchema,
       bonusPrograms: [{ key: 'kkm90', label: 'Thưởng ngành Mì (CF)', target: 'kkm90Target', actual: 'kkm90Actual', achievement: 'kkm90Achievement', unit: 'money', icon: 'chart' }, { key: 'meat', label: 'Doanh số Meat • 3 nhóm', target: 'meatTarget', actual: 'meatActual', achievement: 'meatAchievement', unit: 'money', icon: 'trophy' }, { key: 'sauceAso', label: 'ASO combo xốt Mỹ Vị Chinsu', target: 'sauceAsoTarget', actual: 'sauceAsoActual', achievement: 'sauceAsoAchievement', unit: 'number', icon: 'layers' }, { key: 'homeyAso', label: 'ASO Nước mắm cao cấp', target: 'homeyAsoTarget', actual: 'homeyAsoActual', achievement: 'homeyAsoAchievement', unit: 'number', icon: 'gift' }] });
     const bonusRules = { kkm90: BN.mi || '', meat: BN.meat || '', sauceAso: BN.combo || '', homeyAso: BN.homey || '', premiumFishSauce: '', cooler: '' };
 
@@ -398,6 +405,19 @@
     outs.filter(o => !BD[o.c]).forEach(o => BDAY.push({ c: o.c, n: o.n, a: o.a, r: byCode[o.nv].name, t: o.t, b: '', u: '' }));
     const DAILY = { month: MK, asOf: meta.ordAsOf, subs: SUBS, dms: [], o: [], cb: {}, prog: {} };
     let TX = null; try { TX = tranXanh(A('Trận Xanh')); } catch (e) { warn.push('Không đọc được sheet Trận Xanh: ' + (e && e.message)); }
+    if (!TX && isTX) { try {
+      // Không có sheet Trận Xanh → dựng tab từ đơn hàng 061 new theo nội dung Trận Xanh trên KPI THÁNG
+      const buy = {}; L.filter(isTX).forEach(l => { const z = buy[l.c] = buy[l.c] || { od: new Set(), v: 0 }; z.od.add(l.id); z.v += l.v; });
+      const dsSet = new Set((T11.dp || []).filter(d => /đại sứ/i.test(d.prog || '')).map(d => String(d.c)));
+      const grpOf = c => dsSet.has(String(c.c)) ? 'Đại Sứ' : (/VIP3|VIP5/i.test(c.type || '') ? 'VIP3-5' : 'Lẻ');
+      const list = TCUST.filter(c => buy[c.c]).map(c => [c.c, c.n, c.rep, c.visit, c.freq, grpOf(c), /on premise/i.test(c.ch || '') ? 'ON' : 'OFF', buy[c.c].od.size, Math.round(buy[c.c].v)]);
+      const by = {}; TCUST.forEach(c => { const z = by[c.rep] = by[c.rep] || [0, 0, 0, 0, 0]; z[0]++; if (buy[c.c]) { z[1]++; const g = grpOf(c); z[g === 'Đại Sứ' ? 2 : g === 'VIP3-5' ? 3 : 4]++; } });
+      const sumRows = REPS.map(x => [x.name].concat(by[x.name] || [0, 0, 0, 0, 0]));
+      TX = { generic: true, title: 'TRẬN XANH – ' + (FOCUS.xanh || 'FOCUS').toUpperCase(), note: TXH.replace(/\s+/g, ' ').trim() + ' · Nguồn: đơn hàng 061 new (không tính hàng KM, bỏ đơn hủy) + MCP.',
+        listTitle: 'KH MCP CÓ MUA', listCols: ['Mã KH', 'Tên KH', 'Đại diện KD', 'Thứ', 'Tần suất', 'Nhóm', 'Kênh', 'Số đơn', 'Doanh số'], list,
+        sumTitle: 'TỔNG HỢP THEO ĐDKD', sumCols: ['Đại diện KD', 'Tổng KH MCP', 'KH có mua', 'Đại Sứ mua', 'VIP3-5 mua', 'Lẻ mua'], sum: sumRows,
+        total: ['TỔNG'].concat([0, 1, 2, 3, 4].map(i => sumRows.reduce((t, r) => t + r[i + 1], 0))), sku: {} };
+    } catch (e) { warn.push('Không dựng được tab Trận Xanh từ đơn hàng: ' + (e && e.message)); } }
     if (!TX) warn.push('Không thấy sheet Trận Xanh — tab Trận Xanh sẽ trống');
     return { KPI_MONTHS: MONTHS, KPI_DAILY: DAILY, KPI_MONTHLY_DETAIL: MD, T11_DATA: T11, BDAY, TRAN_XANH: TX, warn, info: { reps: REPS.length, team: TEAM, npp: NPP, today } };
   }
