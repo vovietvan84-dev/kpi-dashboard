@@ -64,16 +64,36 @@ function writeSite(dir, html) {
   ASSETS.forEach(f => fs.copyFileSync(path.join(SRC, f), path.join(dir, f)));
 }
 const archList = archives.map(a => ({ label: a.label, url: a.dir + '/' }));
-const html = makeHtml(d, 'window.__KPI_ARCHIVES=' + js(archList) + ';');
+// Tháng đang theo dõi: data/months.json {"current":"YYYY-MM"}. Nếu snapshot chưa tới tháng này → trang chính là trang chờ dữ liệu.
+const MONTHS_CFG = path.join(ROOT, 'data', 'months.json');
+const cfg = fs.existsSync(MONTHS_CFG) ? JSON.parse(fs.readFileSync(MONTHS_CFG, 'utf8')) : {};
+const snapKey = (() => { const t = d.info.today.split('/'); return t[2] + '-' + t[1]; })();
+const curKey = cfg.current && cfg.current > snapKey ? cfg.current : snapKey;
+const lbl = k => 'Tháng ' + k.slice(5) + '/' + k.slice(0, 4);
+// Danh sách tháng để chọn (url tính từ gốc site)
+const NAV = [{ key: curKey, label: lbl(curKey), url: '', current: true }].concat(archives.filter(a => a.key !== curKey).map(a => ({ key: a.key, label: a.label, url: a.dir + '/', locked: true })));
+const navFor = (selfKey, prefix) => NAV.map(x => Object.assign({}, x, { url: prefix + x.url, self: x.key === selfKey }));
+const pending = curKey !== snapKey;
+const html = pending ? pendingHtml(curKey) : makeHtml(d, 'window.__KPI_ARCHIVES=' + js(archList) + ';window.__KPI_MONTH_NAV=' + js(navFor(curKey, '')) + ';');
+function pendingHtml(k) {
+  const nav = navFor(k, '');
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Dashboard KPI • ${lbl(k)}</title>
+<style>body{margin:0;font-family:Manrope,system-ui,Segoe UI,sans-serif;background:#eef1f7;color:#1d2433}.top{background:linear-gradient(120deg,#123a8c,#1f5fd1);color:#fff;padding:18px 22px}.top b{font-size:18px;letter-spacing:.04em}.top small{display:block;opacity:.85;font-size:12px;margin-top:4px;letter-spacing:.06em}
+.wrap{max-width:760px;margin:28px auto;padding:0 16px}.card{background:#fff;border-radius:18px;padding:24px;box-shadow:0 8px 28px rgba(20,40,90,.08);margin-bottom:16px}.card h1{margin:0 0 6px;font-size:24px}.tag{display:inline-block;background:#fff4d6;color:#8a5a00;border-radius:999px;padding:4px 12px;font-weight:700;font-size:12px}
+.card p{line-height:1.6;color:#4a5266}.m{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid #e3e7f0;border-radius:14px;margin-top:10px;text-decoration:none;color:inherit}.m:hover{background:#f6f8fd}.m b{font-size:16px}.m span{font-size:12px;color:#6b7387}.m span.go{background:#1f5fd1;color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}.cur{border-color:#1f5fd1}</style></head>
+<body><div class="top"><b>VĂN / KPI STUDIO</b><small>NPP TÂM BẢO PHƯƠNG · TEAM SS VĂN · ${lbl(k).toUpperCase()}</small></div>
+<div class="wrap"><div class="card"><span class="tag">ĐANG CHỜ DỮ LIỆU</span><h1>${lbl(k)}</h1><p>Dashboard tháng này sẽ tự hiện số khi có file Tracking KPI ${lbl(k).toLowerCase()} (sheet KPI THÁNG có chỉ tiêu mới và đơn hàng từ ngày 01). Trong lúc chờ, Anh/Chị chọn tháng đã khóa bên dưới để xem lại.</p></div>
+<div class="card"><b>📅 Chọn tháng</b>${nav.map(x => `<a class="m ${x.current ? 'cur' : ''}" href="${x.current ? '#' : x.url}"><div><b>${x.label}</b><br><span>${x.current ? 'Đang theo dõi · chờ dữ liệu' : '🔒 Đã khóa · chỉ để tham khảo'}</span></div>${x.current ? '' : '<span class="go">Xem →</span>'}</a>`).join('')}</div></div></body></html>`;
+}
 fs.rmSync(OUT, { recursive: true, force: true });
 writeSite(OUT, html);
 // Bản lưu các tháng đã khóa: data/archive/YYYY-MM.json.gz → /thang-MM-YYYY/
 archives.forEach(a => {
   const ad = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ARCH_DIR, a.file))).toString('utf8'));
   const meta = { label: a.label, updated: ad.info.today, home: '../' };
-  writeSite(path.join(OUT, a.dir), makeHtml(ad, 'window.__KPI_ARCHIVE=' + js(meta) + ';window.__KPI_ARCHIVES=' + js(archList.map(x => ({ label: x.label, url: '../' + x.url }))) + ';'));
+  writeSite(path.join(OUT, a.dir), makeHtml(ad, 'window.__KPI_ARCHIVE=' + js(meta) + ';window.__KPI_MONTH_NAV=' + js(navFor(a.key, '../')) + ';'));
   console.log('Bản lưu:', a.label, '→', a.dir + '/', '(dữ liệu ' + ad.info.today + ')');
 });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ updated: d.info.today, file: (d.source && d.source.file) || fileName, builtAt: new Date().toISOString() }));
-console.log('Xong:', path.join(OUT, 'index.html'), (html.length / 1e6).toFixed(1) + 'MB');
+console.log('Xong:', path.join(OUT, 'index.html'), (html.length / 1e6).toFixed(1) + 'MB', pending ? '(trang chờ dữ liệu ' + curKey + ')' : '');

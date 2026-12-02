@@ -207,24 +207,39 @@ function fixHeader(){
   } catch(e){}
 }
 function archiveUi(){
-  // Bản lưu tháng đã khóa: dải thông báo + nút về dashboard hiện tại; trang chính: nút mở các bản lưu
-  if (document.getElementById('kpiArchUi')) return;
-  var A = window.__KPI_ARCHIVE, L = window.__KPI_ARCHIVES || [];
-  var css = document.createElement('style'); css.textContent =
-    '#kpiArchBar{position:sticky;top:0;z-index:99995;background:#3b3f46;color:#fff;font:600 13px system-ui,Segoe UI,sans-serif;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}' +
-    '#kpiArchBar a{background:#fff;color:#3b3f46;border-radius:999px;padding:5px 12px;text-decoration:none;font-weight:700}' +
-    '#kpiArchPill{position:fixed;left:16px;bottom:16px;z-index:99990;display:flex;gap:6px;flex-wrap:wrap;max-width:60vw}' +
-    '#kpiArchPill a{background:#3b3f46;color:#fff;border-radius:999px;padding:10px 15px;font:600 13px system-ui,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}';
-  document.head.appendChild(css);
-  var box = document.createElement('div'); box.id = 'kpiArchUi';
-  if (A) {
-    box.innerHTML = '<div id="kpiArchBar">🔒 BẢN LƯU ' + esc(A.label.toUpperCase()) + ' · số liệu chốt ' + esc(A.updated) + ' · chỉ để tham khảo, không cập nhật thêm' +
-      ' <a href="' + esc(A.home || '../') + '">← Về dashboard tháng hiện tại</a></div>';
-    document.body.insertBefore(box, document.body.firstChild);
-    try { document.title = '🔒 ' + A.label + ' (bản lưu) • Dashboard KPI'; } catch(e){}
-  } else if (L.length) {
-    box.innerHTML = '<div id="kpiArchPill">' + L.slice(0, 3).map(function(x){ return '<a href="' + esc(x.url) + '">📁 Bản lưu ' + esc(x.label.replace('Tháng ', 'T')) + '</a>'; }).join('') + '</div>';
-    document.body.appendChild(box);
+  // Chọn tháng: tháng đang theo dõi + các tháng đã khóa (window.__KPI_MONTH_NAV do build tạo)
+  var A = window.__KPI_ARCHIVE, N = window.__KPI_MONTH_NAV || [];
+  if (!document.getElementById('kpiArchCss')){
+    var css = document.createElement('style'); css.id = 'kpiArchCss'; css.textContent =
+      '#kpiArchBar{position:sticky;top:0;z-index:99995;background:#3b3f46;color:#fff;font:600 13px system-ui,Segoe UI,sans-serif;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}' +
+      '#kpiArchBar a{background:#fff;color:#3b3f46;border-radius:999px;padding:5px 12px;text-decoration:none;font-weight:700}' +
+      '#kpiMonthPick{position:fixed;left:16px;bottom:16px;z-index:99990;background:#3b3f46;color:#fff;border-radius:999px;padding:6px 8px 6px 14px;font:600 13px system-ui,Segoe UI,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px}' +
+      '#kpiMonthPick select{background:#fff;color:#1d2433;border:0;border-radius:999px;padding:6px 10px;font:600 13px system-ui,Segoe UI,sans-serif;cursor:pointer}';
+    document.head.appendChild(css);
+  }
+  var go = function(url){ if (url != null) location.href = url || './'; };
+  var optText = function(x){ return x.label + (x.locked ? ' 🔒 Đã khóa' : ' • Đang theo dõi'); };
+  if (!document.getElementById('kpiArchUi')){
+    var box = document.createElement('div'); box.id = 'kpiArchUi';
+    if (A) {
+      box.innerHTML = '<div id="kpiArchBar">🔒 BẢN LƯU ' + esc(A.label.toUpperCase()) + ' · số liệu chốt ' + esc(A.updated) + ' · chỉ để tham khảo, không cập nhật thêm' +
+        ' <a href="' + esc(A.home || '../') + '">← Về tháng đang theo dõi</a></div>';
+      document.body.insertBefore(box, document.body.firstChild);
+      try { document.title = '🔒 ' + A.label + ' (bản lưu) • Dashboard KPI'; } catch(e){}
+    } else document.body.appendChild(box);
+    if (N.length > 1){
+      var pick = document.createElement('div'); pick.id = 'kpiMonthPick';
+      pick.innerHTML = '📅 <select aria-label="Chọn tháng">' + N.map(function(x){ return '<option value="' + esc(x.url) + '"' + (x.self ? ' selected' : '') + '>' + esc(optText(x)) + '</option>'; }).join('') + '</select>';
+      pick.querySelector('select').onchange = function(e){ go(e.target.value); };
+      document.body.appendChild(pick);
+    }
+  }
+  // Thêm các tháng vào ô "THÁNG DỮ LIỆU" của dashboard
+  var mf = document.getElementById('monthFilter');
+  if (mf && N.length > 1){
+    N.forEach(function(x){ if (x.self) return; var v = 'nav:' + x.url; if (![].some.call(mf.options, function(o){ return o.value === v; })){ var o = document.createElement('option'); o.value = v; o.textContent = optText(x); mf.appendChild(o); } });
+    if (!mf.dataset.navBound){ mf.dataset.navBound = '1';
+      window.addEventListener('change', function(e){ if (e.target && e.target.id === 'monthFilter' && /^nav:/.test(e.target.value)){ e.stopImmediatePropagation(); e.stopPropagation(); go(e.target.value.slice(4)); } }, true); }
   }
 }
 function install(){
@@ -251,5 +266,5 @@ function install(){
   if (/#tranxanh/i.test(location.hash) || (window.parent !== window && /#tranxanh/i.test((function(){ try { return window.parent.location.hash; } catch(e){ return ''; } })()))) btn.click();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
-setTimeout(install, 800);
+setTimeout(install, 800); setInterval(function(){ try { archiveUi(); } catch(e){} }, 1500);
 })();
