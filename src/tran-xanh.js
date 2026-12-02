@@ -206,8 +206,29 @@ function fixHeader(){
     });
   } catch(e){}
 }
+function archiveUi(){
+  // Bản lưu tháng đã khóa: dải thông báo + nút về dashboard hiện tại; trang chính: nút mở các bản lưu
+  if (document.getElementById('kpiArchUi')) return;
+  var A = window.__KPI_ARCHIVE, L = window.__KPI_ARCHIVES || [];
+  var css = document.createElement('style'); css.textContent =
+    '#kpiArchBar{position:sticky;top:0;z-index:99995;background:#3b3f46;color:#fff;font:600 13px system-ui,Segoe UI,sans-serif;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}' +
+    '#kpiArchBar a{background:#fff;color:#3b3f46;border-radius:999px;padding:5px 12px;text-decoration:none;font-weight:700}' +
+    '#kpiArchPill{position:fixed;left:16px;bottom:16px;z-index:99990;display:flex;gap:6px;flex-wrap:wrap;max-width:60vw}' +
+    '#kpiArchPill a{background:#3b3f46;color:#fff;border-radius:999px;padding:10px 15px;font:600 13px system-ui,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}';
+  document.head.appendChild(css);
+  var box = document.createElement('div'); box.id = 'kpiArchUi';
+  if (A) {
+    box.innerHTML = '<div id="kpiArchBar">🔒 BẢN LƯU ' + esc(A.label.toUpperCase()) + ' · số liệu chốt ' + esc(A.updated) + ' · chỉ để tham khảo, không cập nhật thêm' +
+      ' <a href="' + esc(A.home || '../') + '">← Về dashboard tháng hiện tại</a></div>';
+    document.body.insertBefore(box, document.body.firstChild);
+    try { document.title = '🔒 ' + A.label + ' (bản lưu) • Dashboard KPI'; } catch(e){}
+  } else if (L.length) {
+    box.innerHTML = '<div id="kpiArchPill">' + L.slice(0, 3).map(function(x){ return '<a href="' + esc(x.url) + '">📁 Bản lưu ' + esc(x.label.replace('Tháng ', 'T')) + '</a>'; }).join('') + '</div>';
+    document.body.appendChild(box);
+  }
+}
 function install(){
-  fixHeader();
+  fixHeader(); archiveUi();
   var nav = document.getElementById('nav'); if (!nav) return;
   var btn = nav.querySelector('[data-view="tranxanh"]');
   if (!btn){

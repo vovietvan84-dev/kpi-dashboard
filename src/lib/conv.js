@@ -207,7 +207,9 @@
     const lastDays = DDS.slice(-2);
     // lịch sử
     const KH = H.K ? H.K.K.split(';').map(x => x.split(',').map(Number)) : [];
-    const histBy = {}; KH.forEach(([d, a, i, m, t, v]) => { const n = H.K.D[d]; const z = (histBy[n] = histBy[n] || {})[m] = (histBy[n] || {})[m] || [0, 0]; z[0] += t * 1000; z[1] += v * 1000; });
+    const histBy = {}; KH.forEach(([d, a, i, m, t, v]) => { if (m >= MON) return; const n = H.K.D[d]; const z = (histBy[n] = histBy[n] || {})[m] = (histBy[n] || {})[m] || [0, 0]; z[0] += t * 1000; z[1] += v * 1000; });
+    // Tổng chốt theo ĐDKD (CT/TH chính thức KPI THÁNG) cho tháng đã khóa — ưu tiên hơn tổng cộng theo ngành
+    Object.entries(H.K.R || {}).forEach(([m, o]) => { m = +m; if (m >= MON) return; Object.entries(o).forEach(([n, z]) => { (histBy[n] = histBy[n] || {})[m] = [z[0], z[1]]; }); });
 
     REPS.forEach((x, ri) => {
       const r = x.r, code = x.code, name = x.name, os = outsBy[code] || [], ls = LBy[code] || [];
@@ -386,10 +388,10 @@
 
     // ===== MONTHLY_DETAIL =====
     const sales = [];
-    KH.forEach(([d, a, i, m, t, v]) => { const n = H.K.D[d]; sales.push({ month: `${YEAR}-${p2(m)}`, rep: n, code: (REPS.find(x => x.name === n) || {}).code || '', ward: H.K.A[a], sub: H.K.I[i], target: t * 1000, actual: v * 1000, source: 'Lịch sử T1–T10 (dashboard Team Văn)', team }); });
+    KH.forEach(([d, a, i, m, t, v]) => { if (m >= MON) return; const n = H.K.D[d]; sales.push({ month: `${YEAR}-${p2(m)}`, rep: n, code: (REPS.find(x => x.name === n) || {}).code || '', ward: H.K.A[a], sub: H.K.I[i], target: t * 1000, actual: v * 1000, source: `Lịch sử T1–T${MON - 1} (đã khóa)`, team }); });
     REPS.forEach(x => SUBS.forEach((s, i) => { if (indC[i] < 0) return; const ct = num(x.r[indC[i]]), th = num(x.r[indC[i] + 1]); if (ct || th) sales.push({ month: MK, rep: x.name, code: x.code, ward: wardOf[x.code], sub: s, target: ct, actual: th, source: 'KPI THÁNG', team }); }));
     const periods = []; for (let m = 1; m <= MON; m++) periods.push(`${YEAR}-${p2(m)}`);
-    const MD = Object.assign(JSON.parse(JSON.stringify(TPL.MD_rest)), { sales, aso: [], brandSales: [], periods, missingSalesMonths: periods.filter(p => !sales.some(s => s.month === p)), asoMissingMonths: periods, notes: ['ASO theo tháng chưa có nguồn trong file của Team Văn.'], source: 'T01–T10: số đã khóa (dashboard Team Văn) / T11: KPI THÁNG', scopeNote: 'Chỉ Team SS Văn • Không gồm NVBH vãng lai', brandSourceNote: 'Chưa có dữ liệu nhãn hàng theo tháng.', brandMappingNote: '' });
+    const MD = Object.assign(JSON.parse(JSON.stringify(TPL.MD_rest)), { sales, aso: [], brandSales: [], periods, missingSalesMonths: periods.filter(p => !sales.some(s => s.month === p)), asoMissingMonths: periods, notes: ['ASO theo tháng chưa có nguồn trong file của Team Văn.'], source: `T01–T${p2(MON - 1)}: số đã khóa / T${p2(MON)}: KPI THÁNG`, scopeNote: 'Chỉ Team SS Văn • Không gồm NVBH vãng lai', brandSourceNote: 'Chưa có dữ liệu nhãn hàng theo tháng.', brandMappingNote: '' });
 
     const BDAY = outs.filter(o => BD[o.c]).map(o => ({ c: o.c, n: o.n, a: o.a, r: byCode[o.nv].name, t: o.t, b: BD[o.c].b, u: BD[o.c].u ? `${BD[o.c].u[2]}-${p2(BD[o.c].u[1])}-${p2(BD[o.c].u[0])}` : '' }));
     // quầy chưa có ngày SN
