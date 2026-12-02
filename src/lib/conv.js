@@ -57,6 +57,10 @@
     let today = '', wd = 25, passed = 0, prog = 0;
     for (let i = 0; i < hI; i++) (K[i] || []).forEach((v, j) => { const s = str(v); if (/TODAY/i.test(s)) today = (s.match(/\d{1,2}\/\d{1,2}\/\d{4}/) || [''])[0]; if (s === 'Ngày làm việc') wd = num(K[i][j - 1]); if (s === 'Đã qua') passed = num(K[i][j - 1]); if (s === 'Tiến độ') prog = num(K[i][j + 1]); });
     if (!prog) prog = passed / wd;
+    // Ô TODAY là công thức =TODAY(): mở file tháng cũ sang tháng mới sẽ nhảy tháng. Nếu toàn bộ đơn (061 new) thuộc tháng trước → lấy ngày đơn mới nhất làm ngày dữ liệu.
+    try { const O0 = A('061 new'), h0 = (O0[0] || []).map(str), di = h0.indexOf('Ngày tạo đơn hàng'), t0 = pd(today);
+      if (di >= 0 && t0) { let mx = null; for (let i = 1; i < O0.length; i++) { const d = pd((O0[i] || [])[di]); if (d && (!mx || d[2] * 1e4 + d[1] * 100 + d[0] > mx[2] * 1e4 + mx[1] * 100 + mx[0])) mx = d; }
+        if (mx && mx[2] * 100 + mx[1] < t0[2] * 100 + t0[1]) { warn.push('Ô TODAY = ' + today + ' nhưng đơn mới nhất là ' + p2(mx[0]) + '/' + p2(mx[1]) + '/' + mx[2] + ' → giữ báo cáo tháng ' + p2(mx[1]) + '/' + mx[2]); today = p2(mx[0]) + '/' + p2(mx[1]) + '/' + mx[2]; } } } catch (e) {}
     const td = pd(today) || [10, 11, 2026]; const MON = td[1], YEAR = td[2];
     const MK = `${YEAR}-${p2(MON)}`;
     const C = { mcp: col(/^MCP THÁNG/i), s: col(/^DOANH SỐ BÁN RA/i), aOn: col(/^ACTIVE ASO MCP ON\s*$/i), aOff: col(/^ACTIVE ASO MCP OFF/i), aAll: col(/^ACTIVE ASO MCP ON \+ OFF/i), tv: col(/^Trận Vàng/i), tx: col(/^Trận Xanh/i), pcT: col(/^Tổng số PC/i), lb: col(/^TRACKING NỀN TẢNG/i), pOff: col(/^PC OFF/i), pOn: col(/^PC ON/i), lp: col(/^LPPC TRỪ MEAT/i), lm: col(/^LPPC MEAT/i), tea: col(/^TỔNG QUẦY ON MUA TEA365/i), sn: col(/^KHÁCH HÀNG SINH NHẬT/i) };
