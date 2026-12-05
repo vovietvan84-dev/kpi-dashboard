@@ -3324,7 +3324,7 @@ function v11Fund(onlySpec){
  INS.on=`PC ON ${N0(bn)}/${N0(cn)} call = ${P1(cn?bn/cn:0)} (chuẩn 50%)`}catch(e){}
  const sections=chipsA.map(c=>`<section class="ovs" id="ov-${c[0]}"><header><u>${v11i(c[3])}</u><div><h3>${c[2]}</h3><span>${ttl[c[0]]}</span></div><b>${c[1]}/7</b></header><div class="ovb">${INS[c[0]]?`<div class="ins"><i>💡</i>${INS[c[0]]}</div>`:''}${P[c[0]]}${typeof wdBlock==='function'?wdBlock(c[0]==='th'?'th':c[0]==='kpi'?'kpi':c[0]):''}</div></section>`).join('');
  const nav=chipsA.map(c=>`<button class="chip" onclick="document.getElementById('ov-${c[0]}').scrollIntoView({behavior:'smooth',block:'start'})"><b>${v11i(c[3])}</b>${c[2]}</button>`).join('');
- V11.host().innerHTML=`<div id="v11"><div class="sec"><b>★</b>TỔNG QUAN THEO TEAM / ĐDKD · ĐƠN ĐẾN 10/11 · ${days}/${wd} NGÀY LÀM VIỆC · ${scopeLabel().toUpperCase()}</div>${cards}<div class="chips">${nav}</div>${sections}${typeof fxXanh==='function'?fxXanh():''}${typeof v11Ward==='function'?v11Ward():''}</div>`;setTimeout(v11Fit,0);requestAnimationFrame(v11Fit);setTimeout(()=>v11Badges(rows,prog),30);
+ V11.host().innerHTML=`<div id="v11"><div class="sec"><b>★</b>TỔNG QUAN THEO TEAM / ĐDKD · ĐƠN ĐẾN 10/11 · ${days}/${wd} NGÀY LÀM VIỆC · ${scopeLabel().toUpperCase()}</div>${cards}<div class="chips">${nav}</div>${sections}${(!DATA.meta.locked&&window.renderTranXanh?'<div class="sec"><b>★</b>TRẬN XANH · '+esc2(String(__FL().xanh||'').toUpperCase())+'</div><div id="txHost"></div>':(typeof fxXanh==='function'?fxXanh():''))}${typeof v11Ward==='function'?v11Ward():''}</div>`;{const _h=document.getElementById('txHost');if(_h&&window.renderTranXanh)window.renderTranXanh(_h)}setTimeout(v11Fit,0);requestAnimationFrame(v11Fit);setTimeout(()=>v11Badges(rows,prog),30);
 }
 function renderFund11(){renderOverviewBase();const i=document.querySelector('#content .section-intro');if(i){i.insertAdjacentHTML('afterend','<div id="v11ov"></div>');const h=document.getElementById('v11ov');while(h.nextElementSibling)h.nextElementSibling.remove()}v11Mount(v11Fund)}
 
@@ -3535,7 +3535,7 @@ function renderFx11(){
   const cnt=FXF.map((_,i)=>{const o=[0,0,0,0];RS.forEach(r=>{const x=fxStat(r,i,dates);if(!x.na)o[x.miss<=0?0:x.miss<=2?1:x.miss<=4?2:3]++});return o});
   body=`<div class="cards">${FXF.map((f,i)=>`<div class="kc ${['','c2','c4','c3'][i]}"><small>${f[1]} · ${f[3]}</small><b>${cnt[i][0]} / ${cnt[i].reduce((a,b)=>a+b,0)}</b><span>ĐDKD bán liên tục · không bán 1-2 ngày: ${cnt[i][1]} · 3-4 ngày: ${cnt[i][2]} · ≥5 ngày: ${cnt[i][3]}</span></div>`).join('')}</div><div class="wrap"><table class="fxt"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
   <div class="note">Ngày làm việc = số ngày ĐDKD có đơn (đã bỏ Chủ nhật, đến ${dates[dates.length-1]||'—'}). <b>Số ngày không bán</b> = ngày làm việc mà ĐDKD không bán được focus đó. Trận Vàng = ${((window.KPI_DATA&&KPI_DATA.meta.focusLabels)||{}).vang||'Hạt nêm Chinsu Ngọt Thanh'} · Đơn CB = đơn có hàng tặng combo (ngày 10/11 suy từ KPI THÁNG trừ sheet COMBO ÁP DỤNG) · Tea ON / Tea OFF = có bán Trà Búp Non Tea365 tại quầy MCP kênh ON / OFF. Phân loại: bán liên tục · không bán 1-2 · 3-4 · ≥5 ngày.</div>`;
-  body+=FXF.map((_,i)=>fxMonthTable(i,RS,sss)).join('')+fxXanh();
+  body+=FXF.map((_,i)=>fxMonthTable(i,RS,sss)).join('')+(!DATA.meta.locked&&window.renderTranXanh?'<div class="sec"><b>★</b>TRẬN XANH · '+esc2(String(__FL().xanh||'').toUpperCase())+'</div><div id="txHost"></div>':fxXanh());
  }else{
   const fi=FXF.findIndex(f=>f[0]===FXS.tab),idx=FXF[fi][2];
   const head=`<tr><th class="nm" rowspan="2" style="min-width:190px;text-align:left">SS / ĐDKD</th>${dates.map(d=>`<th>${d}</th>`).join('')}<th rowspan="2">Tổng</th><th rowspan="2">Ngày bán</th><th rowspan="2" class="red">Không bán</th><th rowspan="2">Phân loại</th></tr><tr>${dates.map(d=>`<th style="font-weight:600;font-size:10.5px">${['CN','T2','T3','T4','T5','T6','T7'][new Date(2026,10,+d.slice(0,2)).getDay()]}</th>`).join('')}</tr>`;
@@ -3545,6 +3545,7 @@ function renderFx11(){
   body=`<div class="ovf cdy"><table class="cdt fxt"><thead>${head}</thead><tbody>${rows}</tbody></table></div><div class="note">Mỗi số: ${idx===1?'số quầy mua '+(((window.KPI_DATA&&KPI_DATA.meta.focusLabels)||{}).vang||'Hạt nêm Chinsu Ngọt Thanh'):idx===2?'số đơn có hàng tặng combo':idx===3?'số quầy ON mua Tea365':'số quầy OFF mua Tea365'} trong ngày. Ô <b style="color:#12a66a">xanh</b>: có bán · ô <b style="color:#d6244f">đỏ</b>: ngày có đơn nhưng chưa bán · “·”: ngày không có đơn · “–”: ĐDKD không có quầy MCP kênh này.</div>`;
  }
  el('content').innerHTML=`<div id="v11"><div class="h1">Tracking 4 focus – ${__ML()}</div><div class="sub">Trận Vàng · Đơn CB · Tea ON · Tea OFF · theo từng ngày làm việc · đến ${dates[dates.length-1]||'—'}</div>${bar}${body}</div>`;
+ {const _h=document.getElementById('txHost');if(_h&&window.renderTranXanh)window.renderTranXanh(_h)}
  const c=el('content');c.querySelectorAll('[data-fx-tab]').forEach(b=>b.onclick=()=>{FXS.tab=b.dataset.fxTab;renderFx11()});
  const sel=c.querySelector('[data-fx-ss]');if(sel)sel.onchange=()=>{FXS.ss=sel.value;renderFx11()};
 }

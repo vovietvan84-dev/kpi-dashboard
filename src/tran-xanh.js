@@ -5,7 +5,7 @@
 'use strict';
 if (window.__txInstalled) return; window.__txInstalled = true;
 
-var CSS = '#tran-xanh{--tx-g:#0f9d58;--tx-y:#d99a06;--tx-r:#c62828;--tx-o:#e05606;--tx-ink:#1d1b19;--tx-mut:#6b6560;--tx-line:#e3ddd8;--tx-card:#fff;max-width:1560px;margin:0 auto;padding:4px 0 90px;color:var(--tx-ink)}'+
+var CSS = '#tran-xanh.tx-emb{padding:0 0 12px;max-width:none}#tran-xanh .tx-embline{font-size:12px;color:#6b6560;line-height:1.6;margin:2px 0 10px}#tran-xanh .tx-embline b{color:#1d1b19}#tran-xanh{--tx-g:#0f9d58;--tx-y:#d99a06;--tx-r:#c62828;--tx-o:#e05606;--tx-ink:#1d1b19;--tx-mut:#6b6560;--tx-line:#e3ddd8;--tx-card:#fff;max-width:1560px;margin:0 auto;padding:4px 0 90px;color:var(--tx-ink)}'+
 '#tran-xanh *{box-sizing:border-box}'+
 '#tran-xanh .tx-hero{background:linear-gradient(120deg,#0b6b3a,#13a35b 60%,#5fd08f);color:#fff;border-radius:20px;padding:22px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;box-shadow:0 10px 28px rgba(11,107,58,.25)}'+
 '#tran-xanh .tx-hero small{letter-spacing:.12em;font-weight:700;opacity:.85;font-size:11px}#tran-xanh .tx-hero h2{margin:6px 0 4px;font-size:26px;line-height:1.2}#tran-xanh .tx-hero p{margin:0;opacity:.92;font-size:13px;max-width:760px;line-height:1.5}'+
@@ -184,14 +184,16 @@ function exportExcel(M, rep){
   var s = document.createElement('script'); s.src = 'xlsx.full.min.js'; s.onload = go; s.onerror = function(){ alert('Không tải được thư viện Excel.'); }; document.head.appendChild(s);
 }
 
-window.renderTranXanh = function(){
-  var root = document.getElementById('content'); if (!root) return;
+var TGT = null;
+window.renderTranXanh = function(target){
+  if (target && target.nodeType === 1) TGT = target;
+  var root = TGT && document.body.contains(TGT) ? TGT : null; if (!root) return;
   if (!document.getElementById('tx-css')){ var st = document.createElement('style'); st.id = 'tx-css'; st.textContent = CSS; document.head.appendChild(st); }
   var M = model(), rep = curRep();
   if (!M){ root.innerHTML = '<section id="tran-xanh"><div class="tx-hero"><div><small>SALES INTELLIGENCE · TEAM SS VĂN</small><h2>TRẬN XANH</h2><p>Thiếu dữ liệu: file đang dùng chưa có sheet "Trận Xanh" (cần các cột Mã KH, Tên KH, Đại diện KD, Nhóm, Chanté Tết, Tea365 Tết…). Nạp file Tracking KPI có sheet này để xem tab.</p></div></div></section>'; return; }
   var upd = (M.meta.displayUpdated || M.meta.updated || M.tmeta.updated || ''), el = M.tmeta.elapsed, wd = M.tmeta.workingDays;
   var sku = Object.keys(M.TX.sku || {}).map(function(k){ return '<b>' + esc(k) + '</b>: ' + esc((M.TX.sku[k] || []).join(', ')); }).join(' · ');
-  root.innerHTML = '<section id="tran-xanh"><div class="tx-hero"><div><small>SALES INTELLIGENCE · ' + esc(rep ? rep.toUpperCase() : 'TEAM SS VĂN') + '</small><h2>' + esc(M.TX.title || 'TRẬN XANH') + '</h2><p>' + esc(M.TX.note || '') + '</p></div><div class="tx-time"><b>' + esc(upd) + '</b><span>' + (el && wd ? el + '/' + wd + ' ngày làm việc · tiến độ ' + pc(el / wd) : '') + '</span></div></div>' +
+  root.innerHTML = '<section id="tran-xanh" class="tx-emb"><div class="tx-embline">' + (M.TX.note ? esc(M.TX.note) + ' · ' : '') + '<b>' + esc(upd) + '</b>' + (el && wd ? ' · ' + el + '/' + wd + ' ngày làm việc · tiến độ ' + pc(el / wd) : '') + '</div>' +
     cards(M, rep) + insight(M, rep) +
     '<div class="tx-panel"><div class="tx-head"><div><h3>TỔNG HỢP THEO ĐDKD</h3><p>ASO Trận Xanh theo KPI THÁNG và độ phủ KH ' + M.scope + ' mua ' + esc(M.what) + '</p></div><span class="tx-pill">' + (rep ? '1 ĐDKD' : nf(M.team.length) + ' ĐDKD') + '</span></div>' + repTable(M, rep) + '</div>' +
     '<div class="tx-panel"><div class="tx-head"><div><h3>DANH SÁCH KHÁCH HÀNG</h3><p>Lọc theo nhóm, thứ viếng thăm · chưa mua xếp ưu tiên Đại Sứ → VIP3-5 → Lẻ</p></div></div>' + custPanel(M, rep) + '</div>' +
@@ -257,25 +259,9 @@ function archiveUi(){
 function install(){
   fixHeader(); archiveUi();
   var nav = document.getElementById('nav'); if (!nav) return;
-  var btn = nav.querySelector('[data-view="tranxanh"]');
-  if (!btn){
-    btn = document.createElement('button'); btn.className = 'nav-item'; btn.setAttribute('data-view', 'tranxanh');
-    btn.innerHTML = '<span><svg viewBox="0 0 24 24"><path d="M12 3c4 3 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 2-7 6-10zM12 21v-8"/></svg></span>TRẬN XANH';
-    var anchor = nav.querySelector('[data-view="daily"]') || nav.querySelector('[data-view="mtn"]');
-    if (anchor && anchor.nextSibling) nav.insertBefore(btn, anchor.nextSibling); else nav.appendChild(btn);
-  }
-  if (btn.dataset.txBound) return; btn.dataset.txBound = '1';
-  btn.addEventListener('click', function(e){
-    e.preventDefault(); e.stopPropagation();
-    nav.querySelectorAll('.nav-item').forEach(function(x){ x.classList.remove('active'); }); btn.classList.add('active');
-    window.__txActive = true; var title = document.getElementById('pageTitle'); if (title) title.textContent = 'TRẬN XANH';
-    var c = document.getElementById('content'); if (c) c.setAttribute('data-view', 'tranxanh');
-    window.renderTranXanh(); try { window.scrollTo(0, 0); } catch(e){}
-  });
-  nav.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('.nav-item'); if (b && b !== btn) window.__txActive = false; }, true);
-  var rf = document.getElementById('repFilter'); if (rf) rf.addEventListener('change', function(){ if (window.__txActive) setTimeout(window.renderTranXanh, 30); });
-  var rs = document.getElementById('resetFilters'); if (rs) rs.addEventListener('click', function(){ if (window.__txActive) setTimeout(window.renderTranXanh, 30); });
-  if (/#tranxanh/i.test(location.hash) || (window.parent !== window && /#tranxanh/i.test((function(){ try { return window.parent.location.hash; } catch(e){ return ''; } })()))) btn.click();
+  var old = nav.querySelector('[data-view="tranxanh"]'); if (old) old.remove();
+  if (!window.__txHashDone && /#tranxanh/i.test(location.hash)){ window.__txHashDone = 1; var ov = nav.querySelector('[data-view="overview"]'); if (ov) ov.click();
+    setTimeout(function(){ var h = document.getElementById('txHost'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 900); }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
 setTimeout(install, 800); setInterval(function(){ try { archiveUi(); } catch(e){} }, 1500);
