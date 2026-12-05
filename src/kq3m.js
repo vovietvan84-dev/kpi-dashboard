@@ -16,7 +16,7 @@ var CSS = '#kq3m{--g:#0f9d58;--y:#c98a00;--r:#c62828;--ink:#1d1b19;--mut:#6b6560
   '#kq3m .wrap{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;max-height:75vh}' +
   '#kq3m table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;min-width:1100px}#kq3m th,#kq3m td{padding:8px;border-bottom:1px solid #eee7e1;text-align:right;white-space:nowrap}' +
   '#kq3m thead th{position:sticky;background:#f6f3f0;color:#4c4743;font-size:11px;text-transform:uppercase;letter-spacing:.03em;z-index:2}#kq3m thead tr:first-child th{top:0;text-align:center;font-size:12px;border-bottom:2px solid #fff}#kq3m thead tr:nth-child(2) th{top:33px}' +
-  '#kq3m th.m0{background:#e8eefc}#kq3m th.m1{background:#e9f6ee}#kq3m th.m2{background:#fff3df}#kq3m th.m3{background:#efe8fb}' +
+  '#kq3m th.m0{background:#e8eefc}#kq3m th.m1{background:#e9f6ee}#kq3m th.m2{background:#fff3df}#kq3m th.m3{background:#efe8fb}#kq3m th.m4{background:#e3f4f7}' +
   '#kq3m td:first-child,#kq3m th:first-child{position:sticky;left:0;text-align:left;background:var(--card);z-index:1;font-weight:600}#kq3m thead th:first-child{z-index:3;background:#f6f3f0}' +
   '#kq3m td.sep,#kq3m th.sep{border-left:2px solid #e3ddd8}#kq3m tr.team td{background:#fbf7f3;font-weight:800}#kq3m tr.team td:first-child{background:#fbf7f3}' +
   '#kq3m .p-good{background:#e4f6ea;color:var(--g);font-weight:800}#kq3m .p-watch{background:#fff4d6;color:#9a6a00;font-weight:800}#kq3m .p-bad{background:#fde6e6;color:var(--r);font-weight:800}' +
@@ -115,9 +115,9 @@ var KPIS = [
   { n: 'ASO OFF', t: 'rate', b: ['mcpOff'], a: ['mcpActiveOff'], bl: 'MCP OFF', al: 'KH mua' },
   { n: 'ASO ON', t: 'rate', b: ['mcpOn'], a: ['mcpActiveOn'], bl: 'MCP ON', al: 'KH mua' },
   { n: 'ASO ON + OFF', t: 'cnt', b: ['activeTarget'], a: ['activeActual'] },
-  { n: 'Tổng PC', t: 'cnt', b: ['pcOffTarget', 'pcOnTarget'], a: ['pcOffActual', 'pcOnActual'] },
-  { n: 'PC OFF', t: 'cnt', b: ['pcOffTarget'], a: ['pcOffActual'] },
-  { n: 'PC ON', t: 'cnt', b: ['pcOnTarget'], a: ['pcOnActual'] },
+  { n: 'Tổng PC', t: 'cnt', flow: 1, b: ['pcOffTarget', 'pcOnTarget'], a: ['pcOffActual', 'pcOnActual'] },
+  { n: 'PC OFF', t: 'cnt', flow: 1, b: ['pcOffTarget'], a: ['pcOffActual'] },
+  { n: 'PC ON', t: 'cnt', flow: 1, b: ['pcOnTarget'], a: ['pcOnActual'] },
   { n: 'LPPC OFF', t: 'lppc', ct: 4.7, b: ['foundationPc'], a: ['foundationLine'] },
   { n: 'LPPC trừ Meat & Bia (ON+OFF)', t: 'lppc', ct: 4.7, b: ['lppcPc'], a: ['lppcLine'] },
   { n: 'LPPC Meat', t: 'lppc', ct: 3.8, b: ['lppcMeatPc'], a: ['lppcMeatLine'] },
@@ -134,6 +134,14 @@ function bindSeg(){
 }
 function nf2(v){ return nf(v, Math.abs(v) < 100 && v % 1 ? 1 : 0); }
 
+function cmpCell(k, a, b, isLive, prog, j){
+  var sp = j ? '' : ' class="sep"';
+  if (!a || !b) return '<td' + sp + ' style="text-align:center;color:var(--mut)">Thiếu dữ liệu</td>';
+  var va = k.t === 'lppc' ? (a[0] ? a[1] / a[0] : 0) : a[1], vb = k.t === 'lppc' ? (b[0] ? b[1] / b[0] : 0) : b[1];
+  if (!va) return '<td' + sp + '>–</td>';
+  var r = vb / va, adj = isLive && prog && k.flow ? vb / (va * prog) : null, t = isLive && k.t !== 'lppc' && !k.flow ? '' : tone(adj != null ? adj : r);
+  return '<td class="' + (j ? '' : 'sep ') + (t ? 'p-' + t : '') + '">' + pc(r) + (adj != null ? '<div style="font-weight:600;font-size:11px">theo tiến độ ' + pc(adj) + '</div>' : '') + '</td>';
+}
 function renderX(root, M, rep, V){
   var scope = rep ? [rep] : M.reps, live = M.months.filter(function(m){ return m.live; })[0];
   var sumF = function(m, fs){ var s = 0; scope.forEach(function(n){ fs.forEach(function(f){ s += m.get(n, f); }); }); return s; };
@@ -167,7 +175,10 @@ function renderX(root, M, rep, V){
       if (lag.length) ins.push(live.label + ' đang chậm hơn 80% tiến độ (' + pc(M.prog) + '): <b>' + lag.map(function(r){ return esc(r.n) + ' ' + pc(r.vals[ix][1] / r.vals[ix][0]); }).join(', ') + '</b>');
     }
   } else {
-    var h2 = '<tr>' + M.months.map(function(m, i){ return sub(cls[i % 3], 'CT / Nền', 'TH'); }).join('') + sub('m3', 'CT / Nền', 'TH') + '</tr>';
+    var PR = M.months.slice(1).map(function(m, i){ return [i, i + 1]; });
+    var mn = function(m){ return 'T' + (+m.key.slice(5)); };
+    var h2 = '<tr>' + M.months.map(function(m, i){ return sub(cls[i % 3], 'CT / Nền', 'TH'); }).join('') + sub('m3', 'CT / Nền', 'TH') + PR.map(function(q, j){ return '<th class="' + (j ? '' : 'sep ') + 'm4">TH ' + mn(M.months[q[1]]) + '/' + mn(M.months[q[0]]) + '</th>'; }).join('') + '</tr>';
+    if (PR.length) h1 = h1.replace(/<\/tr>$/, '<th colspan="' + PR.length + '" class="sep m4">SO SÁNH TH</th></tr>');
     h2 = h2.replace(/<th>Còn lại<\/th>/g, '<th>Còn lại</th>');
     KPIS.forEach(function(k){
       var vals = M.months.map(function(m){ return m.has ? [sumF(m, k.b), sumF(m, k.a)] : null; });
@@ -181,7 +192,7 @@ function renderX(root, M, rep, V){
       };
       var tp = pace(M.months.map(function(m, i){ return vals[i] || [0, 0]; }));
       var lab = esc(k.n) + (k.fk ? '<div style="font-weight:400;font-size:11px;color:var(--mut);white-space:normal;min-width:180px">' + M.months.map(function(m){ return 'T' + (+m.key.slice(5)) + ': ' + esc(m.focus[k.fk] || '–'); }).join('<br>') + '</div>' : '') + (k.t === 'rate' ? '<div style="font-weight:400;font-size:11px;color:var(--mut)">Nền = ' + k.bl + ' · TH = ' + k.al + '</div>' : k.t === 'lppc' ? '<div style="font-weight:400;font-size:11px;color:var(--mut)">CT ' + nf(k.ct, 1) + ' dòng/đơn</div>' : '');
-      body += '<tr><td style="white-space:normal;min-width:180px">' + lab + '</td>' + M.months.map(function(m, i){ return kc(vals[i], m.live, M.prog); }).join('') + kc(ok.length ? tot : null, !!live, k.t === 'cnt' ? tp : 0) + '</tr>';
+      body += '<tr><td style="white-space:normal;min-width:180px">' + lab + '</td>' + M.months.map(function(m, i){ return kc(vals[i], m.live, M.prog); }).join('') + kc(ok.length ? tot : null, !!live, k.t === 'cnt' ? tp : 0) + PR.map(function(q, j){ return cmpCell(k, vals[q[0]], vals[q[1]], M.months[q[1]].live, M.prog, j); }).join('') + '</tr>';
       rows.push({ k: k, vals: vals, tot: tot });
     });
     var done = M.months.filter(function(m){ return !m.live && m.has; });
@@ -205,7 +216,7 @@ function renderX(root, M, rep, V){
     (miss.length ? '<div class="insight" style="background:#fff4d6;border-color:#f1d48a">Thiếu dữ liệu chỉ số cho: ' + miss.join(', ') + '</div>' : '') +
     '<div class="panel"><div class="head"><div><h3>' + nm + ' THEO THÁNG</h3><p>' + (V === 'nganh' ? 'Đơn vị: triệu đồng · Còn lại = CT − TH' : 'Đơn vị: KH / đơn / dòng · Tổng 3 tháng = cộng dồn CT và TH 3 tháng; LPPC = tổng dòng ÷ tổng đơn') + '</p></div><button class="btn" type="button" id="kqExport">⇩ Xuất Excel</button></div>' +
     '<div class="wrap"><table><thead>' + h1 + h2 + '</thead><tbody>' + body + '</tbody></table></div>' +
-    '<div class="note">' + (V === 'nganh' ? 'Nguồn: sheet KPI THÁNG — các cột Sell-out theo ngành CT/TH. Tổng ngành = cộng CT/TH các ngành, có thể lệch nhẹ so với CT doanh số tổng ở tab Doanh số.' : 'Công thức: KH mua/MCP = KH có đơn ÷ tổng MCP; ASO OFF/ON = KH OFF/ON có đơn ÷ MCP OFF/ON (tỷ lệ phủ, không tô màu); ASO ON+OFF, PC, Quầy ON Tea365, Trận Vàng/Xanh = TH ÷ CT; LPPC = số dòng ÷ số đơn, % = LPPC ÷ CT (4,7 OFF và trừ Meat & Bia; 3,8 Meat). Trận Vàng/Xanh mỗi tháng là chương trình khác nhau (ghi dưới tên chỉ số).') +
+    '<div class="note">' + (V === 'nganh' ? 'Nguồn: sheet KPI THÁNG — các cột Sell-out theo ngành CT/TH. Tổng ngành = cộng CT/TH các ngành, có thể lệch nhẹ so với CT doanh số tổng ở tab Doanh số.' : 'Công thức: KH mua/MCP = KH có đơn ÷ tổng MCP; ASO OFF/ON = KH OFF/ON có đơn ÷ MCP OFF/ON (tỷ lệ phủ, không tô màu); ASO ON+OFF, PC, Quầy ON Tea365, Trận Vàng/Xanh = TH ÷ CT; LPPC = số dòng ÷ số đơn, % = LPPC ÷ CT (4,7 OFF và trừ Meat & Bia; 3,8 Meat). Trận Vàng/Xanh mỗi tháng là chương trình khác nhau (ghi dưới tên chỉ số). So sánh TH = TH tháng sau ÷ TH tháng trước (LPPC so sánh số dòng/đơn); với tháng đang chạy, PC có thêm dòng "theo tiến độ" = TH tháng này ÷ (TH tháng trước × tiến độ thời gian) và tô màu theo dòng này; các chỉ số đếm KH (ASO, Tea365, Trận Vàng/Xanh) cộng dồn theo KH nên giữa tháng chỉ ghi số thực tế, chưa tô màu. Riêng KH mua/MCP và ASO OFF/ON so sánh số KH mua.') +
     ' Màu: xanh ≥100%, vàng 80–99%, đỏ &lt;80%; tháng đang chạy so với tiến độ thời gian ' + pc(M.prog) + '.</div></div></section>';
   bindSeg();
   var ex = document.getElementById('kqExport'); if (ex) ex.onclick = function(){ exportTable(title + '_' + (V === 'nganh' ? 'Nganh_hang' : 'Chi_so_KPI') + (rep ? '_' + rep.replace(/\s+/g, '_') : '')); };
