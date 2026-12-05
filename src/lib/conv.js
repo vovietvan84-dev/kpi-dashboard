@@ -419,21 +419,21 @@
     outs.filter(o => !BD[o.c]).forEach(o => BDAY.push({ c: o.c, n: o.n, a: o.a, r: byCode[o.nv].name, t: o.t, b: '', u: '' }));
     const DAILY = { month: MK, asOf: meta.ordAsOf, subs: SUBS, dms: [], o: [], cb: {}, prog: {} };
     let TX = null; try { TX = tranXanh(A('Trận Xanh')); } catch (e) { warn.push('Không đọc được sheet Trận Xanh: ' + (e && e.message)); }
-    if (!TX && isTX) { try {
-      // Không có sheet Trận Xanh → dựng tab từ đơn hàng 061 new theo nội dung Trận Xanh trên KPI THÁNG
-      const buy = {}; L.filter(isTX).forEach(l => { const z = buy[l.c] = buy[l.c] || { od: new Set(), v: 0 }; z.od.add(l.id); z.v += l.v; });
+    const genFocus = (isF, nm, lbl, hdr) => {
+      const buy = {}; L.filter(isF).forEach(l => { const z = buy[l.c] = buy[l.c] || { od: new Set(), v: 0 }; z.od.add(l.id); z.v += l.v; });
       const dsSet = new Set((T11.dp || []).filter(d => /đại sứ/i.test(d.prog || '')).map(d => String(d.c)));
       const grpOf = c => dsSet.has(String(c.c)) ? 'Đại Sứ' : (/VIP3|VIP5/i.test(c.type || '') ? 'VIP3-5' : 'Lẻ');
       const list = TCUST.filter(c => buy[c.c]).map(c => [c.c, c.n, c.rep, c.visit, c.freq, grpOf(c), /on premise/i.test(c.ch || '') ? 'ON' : 'OFF', buy[c.c].od.size, Math.round(buy[c.c].v)]);
       const by = {}; TCUST.forEach(c => { const z = by[c.rep] = by[c.rep] || [0, 0, 0, 0, 0]; z[0]++; if (buy[c.c]) { z[1]++; const g = grpOf(c); z[g === 'Đại Sứ' ? 2 : g === 'VIP3-5' ? 3 : 4]++; } });
       const sumRows = REPS.map(x => [x.name].concat(by[x.name] || [0, 0, 0, 0, 0]));
-      TX = { generic: true, title: 'TRẬN XANH – ' + (FOCUS.xanh || 'FOCUS').toUpperCase(), note: TXH.replace(/\s+/g, ' ').trim() + ' · Nguồn: đơn hàng 061 new (không tính hàng KM, bỏ đơn hủy) + MCP.',
+      return { generic: true, title: nm + ' – ' + (lbl || 'FOCUS').toUpperCase(), note: hdr.replace(/\s+/g, ' ').trim() + ' · Nguồn: đơn hàng 061 new (không tính hàng KM, bỏ đơn hủy) + MCP.',
         listTitle: 'KH MCP CÓ MUA', listCols: ['Mã KH', 'Tên KH', 'Đại diện KD', 'Thứ', 'Tần suất', 'Nhóm', 'Kênh', 'Số đơn', 'Doanh số'], list,
         sumTitle: 'TỔNG HỢP THEO ĐDKD', sumCols: ['Đại diện KD', 'Tổng KH MCP', 'KH có mua', 'Đại Sứ mua', 'VIP3-5 mua', 'Lẻ mua'], sum: sumRows,
-        total: ['TỔNG'].concat([0, 1, 2, 3, 4].map(i => sumRows.reduce((t, r) => t + r[i + 1], 0))), sku: {} };
-    } catch (e) { warn.push('Không dựng được tab Trận Xanh từ đơn hàng: ' + (e && e.message)); } }
+        total: ['TỔNG'].concat([0, 1, 2, 3, 4].map(i => sumRows.reduce((t, r) => t + r[i + 1], 0))), sku: {} }; };
+    if (!TX && isTX) { try { TX = genFocus(isTX, 'TRẬN XANH', FOCUS.xanh, TXH); } catch (e) { warn.push('Không dựng được tab Trận Xanh từ đơn hàng: ' + (e && e.message)); } }
+    let TV = null; if (TVH) { try { TV = genFocus(isTV, 'TRẬN VÀNG', FOCUS.vang, TVH); } catch (e) { warn.push('Không dựng được Trận Vàng từ đơn hàng: ' + (e && e.message)); } }
     if (!TX) warn.push('Không thấy sheet Trận Xanh — tab Trận Xanh sẽ trống');
-    return { KPI_MONTHS: MONTHS, KPI_DAILY: DAILY, KPI_MONTHLY_DETAIL: MD, T11_DATA: T11, BDAY, TRAN_XANH: TX, warn, info: { reps: REPS.length, team: TEAM, npp: NPP, today } };
+    return { KPI_MONTHS: MONTHS, KPI_DAILY: DAILY, KPI_MONTHLY_DETAIL: MD, T11_DATA: T11, BDAY, TRAN_XANH: TX, TRAN_VANG: TV, warn, info: { reps: REPS.length, team: TEAM, npp: NPP, today } };
   }
   function readWorkbook(XLSX, fixXlsb, buf) { return XLSX.read(fixXlsb(XLSX, buf), { type: 'array', sheets: SHEETS, cellFormula: false, cellHTML: false, cellText: false, cellStyles: false }); }
   const api = { convert, readWorkbook, SHEETS };
