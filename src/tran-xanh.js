@@ -258,6 +258,7 @@ function archiveUi(){
 }
 function install(){
   fixHeader(); archiveUi();
+  var hh = document.getElementById('txHost'); if (hh && !hh.firstChild) window.renderTranXanh(hh);
   var nav = document.getElementById('nav'); if (!nav) return;
   var old = nav.querySelector('[data-view="tranxanh"]'); if (old) old.remove();
   if (!window.__txHashDone && /#tranxanh/i.test(location.hash)){ window.__txHashDone = 1; var ov = nav.querySelector('[data-view="overview"]'); if (ov) ov.click();
