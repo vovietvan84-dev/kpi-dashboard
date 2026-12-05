@@ -63,7 +63,7 @@
         if (mx && mx[2] * 100 + mx[1] < t0[2] * 100 + t0[1]) { warn.push('Ô TODAY = ' + today + ' nhưng đơn mới nhất là ' + p2(mx[0]) + '/' + p2(mx[1]) + '/' + mx[2] + ' → giữ báo cáo tháng ' + p2(mx[1]) + '/' + mx[2]); today = p2(mx[0]) + '/' + p2(mx[1]) + '/' + mx[2]; } } } catch (e) {}
     const td = pd(today) || [10, 11, 2026]; const MON = td[1], YEAR = td[2];
     const MK = `${YEAR}-${p2(MON)}`;
-    const C = { mcp: col(/^MCP THÁNG/i), s: col(/^DOANH SỐ BÁN RA/i), aOn: col(/^ACTIVE ASO MCP ON\s*$/i), aOff: col(/^ACTIVE ASO MCP OFF/i), aAll: col(/^ACTIVE ASO MCP ON \+ OFF/i), tv: col(/^Trận Vàng/i), tx: col(/^Trận Xanh/i), pcT: col(/^Tổng số PC/i), lb: col(/^TRACKING NỀN TẢNG/i), pOff: col(/^PC OFF/i), pOn: col(/^PC ON/i), lp: col(/^LPPC TRỪ MEAT/i), lm: col(/^LPPC MEAT/i), tea: col(/^TỔNG QUẦY ON MUA TEA365/i), sn: col(/^KHÁCH HÀNG SINH NHẬT/i) };
+    const C = { mcp: col(/^MCP THÁNG/i), s: col(/^DOANH SỐ BÁN RA/i), aOn: col(/^ACTIVE ASO MCP ON\s*$/i), aOff: col(/^ACTIVE ASO MCP OFF/i), aAll: col(/^ACTIVE ASO MCP ON \+ OFF/i), tv: col(/^Trận Vàng/i), tx: col(/^Trận Xanh/i), pcT: col(/^Tổng số PC/i), lb: col(/^TRACKING NỀN TẢNG/i), pOff: col(/^PC OFF/i), pOn: col(/^PC ON/i), lp: col(/^LPPC TRỪ MEAT/i), lm: col(/^LPPC MEAT/i), tea: col(/^(TỔNG QUẦY ON MUA TEA365|ACTIVE ON TEA365)/i), sn: col(/^KHÁCH HÀNG SINH NHẬT/i) };
     const cDay = col(/^Chỉ Tiêu Ngày/i, H2);
     const indC = SUBS.map(n => col(new RegExp('^' + n + '$')));
     const hdr = k => str(H1[C[k]]).replace(/\s+/g, ' ');
@@ -107,7 +107,7 @@
     const f2u = outs.filter(o => /^F2$/i.test(o.f) && !o.p).length; if (f2u) warn.push(`${f2u} KH tần suất F2 chưa xác định được tuần chẵn/lẻ (chưa có đơn trong T8 và T11) — chưa tính vào KH tuyến ngày`);
     const onRoute = (o, dd) => { const dw = dowOf([+dd, MON, YEAR]); if (!days(o.v).includes(dw)) return false; if (o.p === 'Both') return true; return o.p === (isoWk([+dd, MON, YEAR]) % 2 ? 'Odd Week' : 'Even Week'); };
     // Trận Xanh / Trận Vàng đổi theo tháng → đọc nội dung từ tiêu đề cột KPI THÁNG
-    const focusDesc = h => { h = str(h).split('\n')[0]; const i = h.indexOf(':'); return (i >= 0 ? h.slice(i + 1) : '').split(/\s+[–-]\s+CT\b/)[0].trim(); };
+    const focusDesc = h => { h = str(h).split('\n')[0]; const i = h.indexOf(':'); return (i >= 0 ? h.slice(i + 1) : '').split(/\s+[–-]\s+CT\b/)[0].replace(/:\s*[\d.,]+\s*(K|tr)\b.*$/i, '').replace(/^[\s'"]+|[\s'"]+$/g, '').trim(); };
     const TVH = str(C.tv >= 0 ? H1[C.tv] : ''), TXH = str(C.tx >= 0 ? H1[C.tx] : '');
     const FOCUS = { xanh: focusDesc(TXH), vang: focusDesc(TVH) };
     const isTV = (!TVH || /hạt nêm/i.test(TVH)) ? (l => /hạt nêm/i.test(l.sn) && /ngọt thanh/i.test(l.sn))
@@ -237,7 +237,7 @@
         position: posOf[code] || '', code, rep: name, team, mcpOff, mcpOn, mcpTotal: mcpTot, mcpActive: kv(r, C.mcp, 3), mcpActiveOff: actOff, mcpActiveOn: actOn,
         target, actual, gap: actual - target, achievement: rt(actual, target), paceGap: rt(actual, target) - prog, dailyNeed: kv(r, C.s, 5),
         activeTarget: kv(r, C.aAll), activeActual: kv(r, C.aAll, 2), activeAchievement: rt(kv(r, C.aAll, 2), kv(r, C.aAll)),
-        teaGreenTarget: kv(r, C.tx, TXO.ct), teaGreenActual: kv(r, C.tx, TXO.th), teaGreenAchievement: rt(kv(r, C.tx, TXO.th), kv(r, C.tx, TXO.ct)),
+        onTeaTarget: C.tea >= 0 ? kv(r, C.tea) : 0, onTeaActual: C.tea >= 0 ? kv(r, C.tea, 1) : 0, teaGreenTarget: kv(r, C.tx, TXO.ct), teaGreenActual: kv(r, C.tx, TXO.th), teaGreenAchievement: rt(kv(r, C.tx, TXO.th), kv(r, C.tx, TXO.ct)),
         homeyYellowTarget: kv(r, C.tv), homeyYellowActual: kv(r, C.tv, 2), homeyYellowAchievement: rt(kv(r, C.tv, 2), kv(r, C.tv)),
         pcTarget: kv(r, C.pOff), pcActual: kv(r, C.pOff, 3), pcBc: kv(r, C.pcT, 1), pcAchievement: rt(kv(r, C.pOff, 3), kv(r, C.pOff)),
         pcTotalTarget: kv(r, C.pcT), pcTotalActual: kv(r, C.pcT, 1),

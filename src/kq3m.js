@@ -21,6 +21,7 @@ var CSS = '#kq3m{--g:#0f9d58;--y:#c98a00;--r:#c62828;--ink:#1d1b19;--mut:#6b6560
   '#kq3m td.sep,#kq3m th.sep{border-left:2px solid #e3ddd8}#kq3m tr.team td{background:#fbf7f3;font-weight:800}#kq3m tr.team td:first-child{background:#fbf7f3}' +
   '#kq3m .p-good{background:#e4f6ea;color:var(--g);font-weight:800}#kq3m .p-watch{background:#fff4d6;color:#9a6a00;font-weight:800}#kq3m .p-bad{background:#fde6e6;color:var(--r);font-weight:800}' +
   '#kq3m .over{color:var(--g);font-weight:700}#kq3m .note{font-size:12px;color:var(--mut);line-height:1.6;margin-top:10px}' +
+  '#kq3m .seg{display:inline-flex;gap:4px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px;margin:6px 0 10px;flex-wrap:wrap}#kq3m .seg button{border:0;background:transparent;color:#fff;border-radius:999px;padding:7px 14px;font:700 13px system-ui,Segoe UI,sans-serif;cursor:pointer}#kq3m .seg button.on{background:#fff;color:#123a8c}' +
   '@media(max-width:720px){#kq3m .hero{padding:16px}#kq3m .hero h2{font-size:20px}#kq3m .cards{grid-template-columns:repeat(2,minmax(0,1fr))}#kq3m .card strong{font-size:21px}#kq3m table{font-size:12px}}' +
   'html.tt-dark #kq3m{--ink:#eee;--mut:#b7b0aa;--line:#3a3633;--card:#221f1d}html.tt-dark #kq3m thead th{background:#2b2724;color:#ddd}html.tt-dark #kq3m tr.team td{background:#2b2724}html.tt-dark #kq3m .insight{background:#18213a;border-color:#2a3a66}';
 
@@ -46,6 +47,11 @@ function model(){
     return m;
   });
   months.forEach(function(m){ Object.keys(m.data).forEach(function(n){ if (reps.indexOf(n) < 0) reps.push(n); }); });
+  var F = (window.KQ_HIST && window.KQ_HIST.fields) || [];
+  months.forEach(function(m){
+    if (m.live){ var by = {}; (K.kpis || []).forEach(function(x){ by[x.rep] = x; }); m.get = function(n, f){ var x = by[n]; return x ? Number(x[f]) || 0 : 0; }; m.has = !!(K.kpis || []).length; m.focus = (K.meta && K.meta.focusLabels) || {}; }
+    else { var h = H[m.key] || {}, kk = h.k || {}; m.get = function(n, f){ var a = kk[n], i = F.indexOf(f); return a && i >= 0 ? Number(a[i]) || 0 : 0; }; m.has = !!h.k; m.focus = h.focus || {}; }
+  });
   return { months: months, reps: reps, cur: cur, prog: prog, el: el, wd: wd };
 }
 
@@ -58,7 +64,8 @@ function cell(ct, th, live, prog){
 function render(){
   var root = document.getElementById('content'); if (!root) return;
   if (!document.getElementById('kq-css')){ var st = document.createElement('style'); st.id = 'kq-css'; st.textContent = CSS; document.head.appendChild(st); }
-  var M = model(), rep = curRep();
+  var M = model(), rep = curRep(), V = window.__kqView || 'ds';
+  if (V !== 'ds' && M.months.length) return renderX(root, M, rep, V);
   if (!M.months.length){ root.innerHTML = '<section id="kq3m"><div class="hero"><div><h2>KQ 3 THÁNG</h2><p>Thiếu dữ liệu.</p></div></div></section>'; return; }
   var reps = rep ? M.reps.filter(function(n){ return n === rep; }) : M.reps;
   var live = M.months.filter(function(m){ return m.live; })[0];
@@ -91,13 +98,122 @@ function render(){
   };
   var body = (!rep ? row('TEAM SS VĂN (' + M.reps.length + ' ĐDKD)', team, teamTot, true) : '') +
     reps.map(function(n){ return row(n, M.months.map(function(m){ return m.data[n] || [0, 0]; }), sumRep(n), false); }).join('');
-  root.innerHTML = '<section id="kq3m"><div class="hero"><div><small>SALES INTELLIGENCE · ' + esc(rep ? rep.toUpperCase() : 'TEAM SS VĂN') + '</small><h2>' + esc(title) + ' · DOANH SỐ</h2><p>Chỉ tiêu, thực hiện, % đạt và còn lại theo từng tháng và cộng dồn 3 tháng (triệu đồng). Tháng đã chốt lấy số khóa từ file Tracking KPI từng tháng; tháng đang chạy cập nhật theo file mới nhất.</p></div></div>' +
+  root.innerHTML = '<section id="kq3m"><div class="hero"><div><small>SALES INTELLIGENCE · ' + esc(rep ? rep.toUpperCase() : 'TEAM SS VĂN') + '</small><h2>' + esc(title) + ' · DOANH SỐ</h2>' + seg('ds') + '<p>Chỉ tiêu, thực hiện, % đạt và còn lại theo từng tháng và cộng dồn 3 tháng (triệu đồng). Tháng đã chốt lấy số khóa từ file Tracking KPI từng tháng; tháng đang chạy cập nhật theo file mới nhất.</p></div></div>' +
     '<div class="cards">' + cards + '</div>' + ins +
     '<div class="panel"><div class="head"><div><h3>KẾT QUẢ THEO ĐDKD</h3><p>Đơn vị: triệu đồng · Còn lại = CT − TH</p></div><button class="btn" type="button" id="kqExport">⇩ Xuất Excel</button></div>' +
     '<div class="wrap"><table><thead>' + h1 + h2 + '</thead><tbody>' + body + '</tbody></table></div>' +
     '<div class="note">Nguồn: sheet KPI THÁNG — cột Doanh số bán ra CT/TH. ' + M.months.map(function(m){ return m.label + (m.live ? ': file đang theo dõi' : ': ' + esc(((window.KQ_HIST.months || {})[m.key] || {}).source || 'đã khóa')); }).join(' · ') +
     '.<br>Màu % tháng đã chốt: xanh ≥100%, vàng 80–99%, đỏ &lt;80%. Tháng đang chạy so với tiến độ thời gian ' + pc(M.prog) + ': xanh ≥ tiến độ, vàng 80–99% tiến độ, đỏ &lt;80% tiến độ. Tổng 3 tháng gồm cả tháng đang chạy nên màu so với mức cần đạt tới nay = (CT các tháng đã chốt + CT tháng đang chạy × tiến độ) ÷ tổng CT.</div></div></section>';
   var ex = document.getElementById('kqExport'); if (ex) ex.onclick = function(){ exportXlsx(M, reps, team, teamTot, sumRep, rep, title); };
+  bindSeg();
+}
+
+var CATS = [['Seasoning','Seasoning'],['Convenience','Convenience Foods'],['HomeCare','Home Care'],['Refreshment','Refreshment Drinks'],['Processed','Processed Meats'],['Nutrition','Nutrition'],['Coffee','Coffee'],['Rice','Rice base'],['Beer','Beer']];
+// t: 'cnt' = CT/TH đếm được; 'rate' = TH/Nền (tỷ lệ, không có CT); 'lppc' = dòng/đơn so với CT cố định
+var KPIS = [
+  { n: 'KH mua hàng / MCP', t: 'rate', b: ['mcpTotal'], a: ['mcpActive'], bl: 'MCP', al: 'KH mua' },
+  { n: 'ASO OFF', t: 'rate', b: ['mcpOff'], a: ['mcpActiveOff'], bl: 'MCP OFF', al: 'KH mua' },
+  { n: 'ASO ON', t: 'rate', b: ['mcpOn'], a: ['mcpActiveOn'], bl: 'MCP ON', al: 'KH mua' },
+  { n: 'ASO ON + OFF', t: 'cnt', b: ['activeTarget'], a: ['activeActual'] },
+  { n: 'Tổng PC', t: 'cnt', b: ['pcOffTarget', 'pcOnTarget'], a: ['pcOffActual', 'pcOnActual'] },
+  { n: 'PC OFF', t: 'cnt', b: ['pcOffTarget'], a: ['pcOffActual'] },
+  { n: 'PC ON', t: 'cnt', b: ['pcOnTarget'], a: ['pcOnActual'] },
+  { n: 'LPPC OFF', t: 'lppc', ct: 4.7, b: ['foundationPc'], a: ['foundationLine'] },
+  { n: 'LPPC trừ Meat & Bia (ON+OFF)', t: 'lppc', ct: 4.7, b: ['lppcPc'], a: ['lppcLine'] },
+  { n: 'LPPC Meat', t: 'lppc', ct: 3.8, b: ['lppcMeatPc'], a: ['lppcMeatLine'] },
+  { n: 'Quầy ON mua Tea365', t: 'cnt', b: ['onTeaTarget'], a: ['onTeaActual'] },
+  { n: 'Trận Vàng (ASO focus)', t: 'cnt', b: ['homeyYellowTarget'], a: ['homeyYellowActual'], fk: 'vang' },
+  { n: 'Trận Xanh (ASO focus)', t: 'cnt', b: ['teaGreenTarget'], a: ['teaGreenActual'], fk: 'xanh' }
+];
+function seg(v){
+  var b = function(k, t){ return '<button type="button" data-kqv="' + k + '" class="' + (v === k ? 'on' : '') + '">' + t + '</button>'; };
+  return '<div class="seg">' + b('ds', 'Doanh số') + b('nganh', 'Ngành hàng') + b('kpi', 'Chỉ số KPI') + '</div>';
+}
+function bindSeg(){
+  document.querySelectorAll('#kq3m [data-kqv]').forEach(function(x){ x.onclick = function(){ window.__kqView = x.getAttribute('data-kqv'); render(); }; });
+}
+function nf2(v){ return nf(v, Math.abs(v) < 100 && v % 1 ? 1 : 0); }
+
+function renderX(root, M, rep, V){
+  var scope = rep ? [rep] : M.reps, live = M.months.filter(function(m){ return m.live; })[0];
+  var sumF = function(m, fs){ var s = 0; scope.forEach(function(n){ fs.forEach(function(f){ s += m.get(n, f); }); }); return s; };
+  var cls = ['m0', 'm1', 'm2'], title = 'KQ ' + M.months.map(function(m){ return 'T' + (+m.key.slice(5)); }).join(', ');
+  var miss = M.months.filter(function(m){ return !m.has; }).map(function(m){ return m.label; });
+  var pace = function(vals){ var c = 0, e = 0; M.months.forEach(function(m, i){ var z = vals[i]; c += z[0]; e += z[0] * (m.live ? M.prog : 1); }); return c ? e / c : 1; };
+  var h1 = '<tr><th rowspan="2">' + (V === 'nganh' ? 'Ngành hàng' : 'Chỉ số') + '</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live ? ' (đang chạy · ' + M.el + '/' + M.wd + ' ngày)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG 3 THÁNG</th></tr>';
+  var sub = function(c, a, b){ return '<th class="sep ' + c + '">' + a + '</th><th>' + b + '</th><th>%</th><th>Còn lại</th>'; };
+  var body = '', rows = [], ins = [];
+  if (V === 'nganh'){
+    var h2 = '<tr>' + M.months.map(function(m, i){ return sub(cls[i % 3], 'CT', 'TH'); }).join('') + sub('m3', 'CT', 'TH') + '</tr>';
+    var all = [['ALL', 'TỔNG NGÀNH']].concat(CATS);
+    all.forEach(function(c){
+      var vals = M.months.map(function(m){ if (c[0] === 'ALL') return CATS.reduce(function(a, k){ return [a[0] + sumF(m, ['sellout' + k[0] + 'Target']), a[1] + sumF(m, ['sellout' + k[0] + 'Actual'])]; }, [0, 0]); return [sumF(m, ['sellout' + c[0] + 'Target']), sumF(m, ['sellout' + c[0] + 'Actual'])]; });
+      if (!vals.some(function(z){ return z[0] || z[1]; })) return;
+      var tot = vals.reduce(function(a, z){ return [a[0] + z[0], a[1] + z[1]]; }, [0, 0]);
+      rows.push({ n: c[1], vals: vals, tot: tot });
+      body += '<tr' + (c[0] === 'ALL' ? ' class="team"' : '') + '><td>' + esc(c[1]) + '</td>' + M.months.map(function(m, i){ return cell(vals[i][0], vals[i][1], m.live, M.prog).replace('<td>', '<td class="sep">'); }).join('') + cell(tot[0], tot[1], !!live, pace(vals)).replace('<td>', '<td class="sep">') + '</tr>';
+    });
+    var cr = rows.filter(function(r){ return r.n !== 'TỔNG NGÀNH'; });
+    var done = M.months.filter(function(m){ return !m.live; });
+    if (done.length){
+      var li = M.months.indexOf(done[done.length - 1]), lm = done[done.length - 1];
+      var srt = cr.filter(function(r){ return r.vals[li][0]; }).sort(function(a, b){ return b.vals[li][1] / b.vals[li][0] - a.vals[li][1] / a.vals[li][0]; });
+      if (srt.length) ins.push(lm.label + ': ngành cao nhất <b>' + esc(srt[0].n) + ' ' + pc(srt[0].vals[li][1] / srt[0].vals[li][0]) + '</b>, thấp nhất <b>' + esc(srt[srt.length - 1].n) + ' ' + pc(srt[srt.length - 1].vals[li][1] / srt[srt.length - 1].vals[li][0]) + '</b>');
+      var both = cr.filter(function(r){ return done.every(function(m){ var z = r.vals[M.months.indexOf(m)]; return z[0] && z[1] < z[0]; }); });
+      if (both.length) ins.push('Chưa đạt cả ' + done.length + ' tháng đã chốt: <b>' + both.map(function(r){ return esc(r.n); }).join(', ') + '</b>');
+    }
+    if (live && M.prog){
+      var ix = M.months.indexOf(live), lag = cr.filter(function(r){ var z = r.vals[ix]; return z[0] && z[1] / z[0] < M.prog * 0.8; });
+      if (lag.length) ins.push(live.label + ' đang chậm hơn 80% tiến độ (' + pc(M.prog) + '): <b>' + lag.map(function(r){ return esc(r.n) + ' ' + pc(r.vals[ix][1] / r.vals[ix][0]); }).join(', ') + '</b>');
+    }
+  } else {
+    var h2 = '<tr>' + M.months.map(function(m, i){ return sub(cls[i % 3], 'CT / Nền', 'TH'); }).join('') + sub('m3', 'CT / Nền', 'TH') + '</tr>';
+    h2 = h2.replace(/<th>Còn lại<\/th>/g, '<th>Còn lại</th>');
+    KPIS.forEach(function(k){
+      var vals = M.months.map(function(m){ return m.has ? [sumF(m, k.b), sumF(m, k.a)] : null; });
+      var ok = vals.filter(Boolean), tot = ok.reduce(function(a, z){ return [a[0] + z[0], a[1] + z[1]]; }, [0, 0]);
+      var kc = function(z, isLive, prog){
+        if (!z) return '<td class="sep" colspan="4" style="text-align:center;color:var(--mut)">Thiếu dữ liệu</td>';
+        if (k.t === 'lppc'){ var v = z[0] ? z[1] / z[0] : 0, p = v / k.ct; return '<td class="sep">' + nf(k.ct, 1) + '</td><td>' + (z[0] ? nf(v, 2) : '–') + '</td><td class="p-' + (z[0] ? tone(p) : '') + '">' + (z[0] ? pc(p) : '–') + '</td><td>' + (!z[0] ? '' : v >= k.ct ? '<span class="over">Vượt ' + nf(v - k.ct, 2) + '</span>' : nf(k.ct - v, 2)) + '</td>'; }
+        if (k.t === 'rate'){ var r = z[0] ? z[1] / z[0] : 0; return '<td class="sep">' + nf(z[0]) + '</td><td>' + nf(z[1]) + '</td><td><b>' + (z[0] ? pc(r) : '–') + '</b></td><td>' + nf(Math.max(0, z[0] - z[1])) + ' KH chưa mua</td>'; }
+        var p2 = z[0] ? z[1] / z[0] : 0, t = isLive && prog ? tone(p2 / prog) : tone(p2), cl = z[0] - z[1];
+        return '<td class="sep">' + nf2(z[0]) + '</td><td>' + nf2(z[1]) + '</td><td class="p-' + (z[0] ? t : '') + '">' + (z[0] ? pc(p2) : '–') + '</td><td>' + (!z[0] ? '' : cl > 0 ? nf2(cl) : '<span class="over">Vượt ' + nf2(-cl) + '</span>') + '</td>';
+      };
+      var tp = pace(M.months.map(function(m, i){ return vals[i] || [0, 0]; }));
+      var lab = esc(k.n) + (k.fk ? '<div style="font-weight:400;font-size:11px;color:var(--mut);white-space:normal;min-width:180px">' + M.months.map(function(m){ return 'T' + (+m.key.slice(5)) + ': ' + esc(m.focus[k.fk] || '–'); }).join('<br>') + '</div>' : '') + (k.t === 'rate' ? '<div style="font-weight:400;font-size:11px;color:var(--mut)">Nền = ' + k.bl + ' · TH = ' + k.al + '</div>' : k.t === 'lppc' ? '<div style="font-weight:400;font-size:11px;color:var(--mut)">CT ' + nf(k.ct, 1) + ' dòng/đơn</div>' : '');
+      body += '<tr><td style="white-space:normal;min-width:180px">' + lab + '</td>' + M.months.map(function(m, i){ return kc(vals[i], m.live, M.prog); }).join('') + kc(ok.length ? tot : null, !!live, k.t === 'cnt' ? tp : 0) + '</tr>';
+      rows.push({ k: k, vals: vals, tot: tot });
+    });
+    var done = M.months.filter(function(m){ return !m.live && m.has; });
+    if (done.length){
+      var lm = done[done.length - 1], li = M.months.indexOf(lm);
+      var red = rows.filter(function(r){ var z = r.vals[li]; if (!z || !z[0] || r.k.t === 'rate') return false; var p = r.k.t === 'lppc' ? (z[1] / z[0]) / r.k.ct : z[1] / z[0]; return p < 0.8; });
+      var grn = rows.filter(function(r){ var z = r.vals[li]; if (!z || !z[0] || r.k.t === 'rate') return false; var p = r.k.t === 'lppc' ? (z[1] / z[0]) / r.k.ct : z[1] / z[0]; return p >= 1; });
+      ins.push(lm.label + ': đạt ≥100% <b>' + grn.length + '/' + rows.filter(function(r){ return r.k.t !== 'rate'; }).length + ' chỉ số</b>' + (red.length ? ' · dưới 80%: <b>' + red.map(function(r){ return esc(r.k.n); }).join(', ') + '</b>' : ''));
+      var kh = rows[0].vals.map(function(z, i){ return z && z[0] ? M.months[i].label + ' ' + pc(z[1] / z[0]) : null; }).filter(Boolean);
+      if (kh.length) ins.push('KH mua / MCP: <b>' + kh.join(' → ') + '</b>');
+    }
+    if (live && live.has && M.prog){
+      var ix = M.months.indexOf(live), lag = rows.filter(function(r){ var z = r.vals[ix]; return r.k.t === 'cnt' && z && z[0] && z[1] / z[0] < M.prog * 0.8; });
+      if (lag.length) ins.push(live.label + ' chậm hơn 80% tiến độ (' + pc(M.prog) + '): <b>' + lag.map(function(r){ return esc(r.k.n) + ' ' + pc(r.vals[ix][1] / r.vals[ix][0]); }).join(', ') + '</b>');
+    }
+  }
+  var nm = V === 'nganh' ? 'NGÀNH HÀNG' : 'CHỈ SỐ KPI';
+  root.innerHTML = '<section id="kq3m"><div class="hero"><div><small>SALES INTELLIGENCE · ' + esc(rep ? rep.toUpperCase() : 'TEAM SS VĂN (' + M.reps.length + ' ĐDKD)') + '</small><h2>' + esc(title) + ' · ' + nm + '</h2>' + seg(V) +
+    '<p>' + (V === 'nganh' ? 'Doanh số theo ngành hàng (triệu đồng): CT, TH, % đạt, còn lại từng tháng và cộng 3 tháng.' : 'So sánh các chỉ số KPI theo tháng: ASO, PC, LPPC, Quầy ON Tea365, Trận Vàng, Trận Xanh.') + ' Chọn ĐDKD ở bộ lọc để xem riêng từng người.</p></div></div>' +
+    (ins.length ? '<div class="insight">💡 ' + ins.join('<br>') + '</div>' : '') +
+    (miss.length ? '<div class="insight" style="background:#fff4d6;border-color:#f1d48a">Thiếu dữ liệu chỉ số cho: ' + miss.join(', ') + '</div>' : '') +
+    '<div class="panel"><div class="head"><div><h3>' + nm + ' THEO THÁNG</h3><p>' + (V === 'nganh' ? 'Đơn vị: triệu đồng · Còn lại = CT − TH' : 'Đơn vị: KH / đơn / dòng · Tổng 3 tháng = cộng dồn CT và TH 3 tháng; LPPC = tổng dòng ÷ tổng đơn') + '</p></div><button class="btn" type="button" id="kqExport">⇩ Xuất Excel</button></div>' +
+    '<div class="wrap"><table><thead>' + h1 + h2 + '</thead><tbody>' + body + '</tbody></table></div>' +
+    '<div class="note">' + (V === 'nganh' ? 'Nguồn: sheet KPI THÁNG — các cột Sell-out theo ngành CT/TH. Tổng ngành = cộng CT/TH các ngành, có thể lệch nhẹ so với CT doanh số tổng ở tab Doanh số.' : 'Công thức: KH mua/MCP = KH có đơn ÷ tổng MCP; ASO OFF/ON = KH OFF/ON có đơn ÷ MCP OFF/ON (tỷ lệ phủ, không tô màu); ASO ON+OFF, PC, Quầy ON Tea365, Trận Vàng/Xanh = TH ÷ CT; LPPC = số dòng ÷ số đơn, % = LPPC ÷ CT (4,7 OFF và trừ Meat & Bia; 3,8 Meat). Trận Vàng/Xanh mỗi tháng là chương trình khác nhau (ghi dưới tên chỉ số).') +
+    ' Màu: xanh ≥100%, vàng 80–99%, đỏ &lt;80%; tháng đang chạy so với tiến độ thời gian ' + pc(M.prog) + '.</div></div></section>';
+  bindSeg();
+  var ex = document.getElementById('kqExport'); if (ex) ex.onclick = function(){ exportTable(title + '_' + (V === 'nganh' ? 'Nganh_hang' : 'Chi_so_KPI') + (rep ? '_' + rep.replace(/\s+/g, '_') : '')); };
+}
+function exportTable(name){
+  var go = function(){ var t = document.querySelector('#kq3m table'), wb = XLSX.utils.table_to_book(t, { sheet: 'KQ 3 thang', raw: true }); XLSX.writeFile(wb, name.replace(/[ ,]+/g, '_') + '.xlsx'); };
+  if (window.XLSX && XLSX.utils) return go();
+  var s = document.createElement('script'); s.src = 'xlsx.full.min.js'; s.onload = go; document.head.appendChild(s);
 }
 
 function exportXlsx(M, reps, team, teamTot, sumRep, rep, title){
