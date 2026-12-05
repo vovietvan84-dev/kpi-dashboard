@@ -412,7 +412,21 @@
     KH.forEach(([d, a, i, m, t, v]) => { if (m >= MON) return; const n = H.K.D[d]; sales.push({ month: `${YEAR}-${p2(m)}`, rep: n, code: (REPS.find(x => x.name === n) || {}).code || '', ward: H.K.A[a], sub: H.K.I[i], target: t * 1000, actual: v * 1000, source: `Lịch sử T1–T${MON - 1} (đã khóa)`, team }); });
     REPS.forEach(x => SUBS.forEach((s, i) => { if (indC[i] < 0) return; const ct = num(x.r[indC[i]]), th = num(x.r[indC[i] + 1]); if (ct || th) sales.push({ month: MK, rep: x.name, code: x.code, ward: wardOf[x.code], sub: s, target: ct, actual: th, source: 'KPI THÁNG', team }); }));
     const periods = []; for (let m = 1; m <= MON; m++) periods.push(`${YEAR}-${p2(m)}`);
-    const MD = Object.assign(JSON.parse(JSON.stringify(TPL.MD_rest)), { sales, aso: [], brandSales: [], periods, missingSalesMonths: periods.filter(p => !sales.some(s => s.month === p)), asoMissingMonths: periods, notes: ['ASO theo tháng chưa có nguồn trong file của Team Văn.'], source: `T01–T${p2(MON - 1)}: số đã khóa / T${p2(MON)}: KPI THÁNG`, scopeNote: 'Chỉ Team SS Văn • Không gồm NVBH vãng lai', brandSourceNote: 'Chưa có dữ liệu nhãn hàng theo tháng.', brandMappingNote: '' });
+    // CT–TH nhóm sản phẩm (KPI_OBJ_CATLOG) + ASO nhóm OFF của tháng đang chạy: CT từ Data_Chỉ tiêu, TH từ 061 new
+    const brandSales = [], asoRows = [];
+    try { const DCt = A('Data_Chỉ tiêu'); const hI = DCt.findIndex(r => r && r.some(v => str(v) === 'KPI_OBJ_CATLOG'));
+      if (hI >= 0) { const hr = DCt[hI].map(str), cE = hr.indexOf('Emp'), cN = hr.findIndex(x => /^Tên/.test(x)), cS = hr.indexOf('SUB_DIV'), cG = hr.indexOf('KPI_OBJ_CATLOG'), cT = hr.findIndex(x => /^Chỉ tiêu/i.test(x));
+        const byName = {}; REPS.forEach(x => { byName[norm(x.name)] = x.code; }); const CTm = {};
+        for (let i = hI + 1; i < DCt.length; i++) { const r = DCt[i]; if (!r) continue; const g = str(r[cG]), sb = str(r[cS]); if (!g || !sb) continue;
+          const code = isCode(r[cE]) ? str(r[cE]) : byName[norm(r[cN])]; if (!code || !byCode[code]) continue; const k = code + '|' + sb + '|' + g; CTm[k] = (CTm[k] || 0) + num(r[cT]); }
+        const THm = {}, ASm = {}; L.forEach(l => { if (!(l.v > 0) || !l.g || !l.sub) return; const k = l.nv + '|' + l.sub + '|' + l.g; THm[k] = (THm[k] || 0) + l.v; if (l.ch === 'OFF') { (ASm[k] = ASm[k] || { c: new Set(), v: 0 }).c.add(l.c); ASm[k].v += l.v; } });
+        const keys = new Set(Object.keys(CTm).concat(Object.keys(THm)));
+        keys.forEach(k => { const [code, sb, g] = k.split('|'); const x = REPS.find(z => z.code === code); if (!x) return; const t = CTm[k] || 0, a = THm[k] || 0;
+          brandSales.push({ month: MK, rep: x.name, code, ward: wardOf[code], sub: sb, brand: g, target: t, actual: a, source: 'Data_Chỉ tiêu + 061 new', team });
+          const mcp = (outsBy[code] || []).filter(o => o.ch === 'OFF').length, z = ASm[k];
+          asoRows.push({ month: MK, rep: x.name, code, ward: wardOf[code], sub: sb, brand: g, name: g, aso: z ? z.c.size : 0, mcp, coverage: mcp ? (z ? z.c.size : 0) / mcp : 0, target: 0, actual: z ? z.v : 0, team }); }); } }
+    catch (e) { warn.push('Không dựng được CT–TH nhóm sản phẩm: ' + (e && e.message)); }
+    const MD = Object.assign(JSON.parse(JSON.stringify(TPL.MD_rest)), { sales, aso: asoRows, brandSales, periods, missingSalesMonths: periods.filter(p => !sales.some(s => s.month === p)), asoMissingMonths: periods.filter(p => !asoRows.some(a => a.month === p)), notes: ['CT–TH nhóm sản phẩm: CT từ sheet Data_Chỉ tiêu (KPI_OBJ_CATLOG), TH từ 061 new (Group STD SKU, không tính hàng KM, bỏ đơn hủy). ASO nhóm = số KH OFF có đơn nhóm đó ÷ MCP OFF của ĐDKD.'], source: `T01–T${p2(MON - 1)}: số đã khóa / T${p2(MON)}: KPI THÁNG`, scopeNote: 'Chỉ Team SS Văn • Không gồm NVBH vãng lai', brandSourceNote: 'CT–TH nhóm sản phẩm T10–T12: CT sheet Data_Chỉ tiêu (KPI_OBJ_CATLOG), TH đơn hàng 061 new theo Group STD SKU của từng file Tracking KPI.', brandMappingNote: '' });
 
     const BDAY = outs.filter(o => BD[o.c]).map(o => ({ c: o.c, n: o.n, a: o.a, r: byCode[o.nv].name, t: o.t, b: BD[o.c].b, u: BD[o.c].u ? `${BD[o.c].u[2]}-${p2(BD[o.c].u[1])}-${p2(BD[o.c].u[0])}` : '' }));
     // quầy chưa có ngày SN

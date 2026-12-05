@@ -30,6 +30,13 @@ if (xlsb) {
   console.log('Dùng snapshot có sẵn:', d.info);
 }
 if (!d || !d.info || !d.info.today) throw new Error('Snapshot không hợp lệ');
+// CT–TH nhóm sản phẩm + ASO nhóm của các tháng đã khóa (kl-brand-hist.json) → gộp vào CT–TH theo tháng
+try { const BH = JSON.parse(read('kl-brand-hist.json')).months || {}, MD = d.KPI_MONTHLY_DETAIL; const cur = (d.info.today.split('/')[2]) + '-' + d.info.today.split('/')[1];
+  if (MD) { MD.brandSales = MD.brandSales || []; MD.aso = MD.aso || []; const team = (MD.sales[0] || {}).team;
+    Object.keys(BH).filter(k => k < cur && !MD.brandSales.some(x => x.month === k)).forEach(k => { const h = BH[k];
+      h.b.forEach(r => MD.brandSales.push({ month: k, rep: r[0], code: r[1], ward: r[2], sub: r[3], brand: r[4], target: r[5], actual: r[6], source: h.source, team }));
+      h.a.forEach(r => MD.aso.push({ month: k, rep: r[0], code: r[1], ward: r[2], sub: r[3], brand: r[4], name: r[4], aso: r[5], mcp: r[6], coverage: r[6] ? r[5] / r[6] : 0, target: 0, actual: r[7], team })); });
+    MD.asoMissingMonths = (MD.periods || []).filter(p => !MD.aso.some(a => a.month === p)); } } catch (e) { console.warn('Bỏ qua kl-brand-hist:', e.message); }
 
 // ---- makeHtml (giống nút Nạp file trong trang) ----
 const tpl = read('template.html');
