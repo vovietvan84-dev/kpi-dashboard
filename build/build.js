@@ -50,14 +50,14 @@ function makeHtml(d, extra) {
     .replace('/*BDAY*/', () => js(d.BDAY))
     .replace('/*TRAN_XANH*/', () => 'window.TRAN_XANH=' + js(d.TRAN_XANH || null) + ';' + extra);
   html = html.replace('</head>', '<link rel="stylesheet" href="daily-report.css?v=' + v + '"></head>');
-  html = html.replace('</body>', () => '<script src="daily-report.js?v=' + v + '"></script><script src="ddkd-photos-v202.js?v=' + v + '"></script><script src="tran-xanh.js?v=' + v + '"></script></body>');
+  html = html.replace('</body>', () => '<script src="daily-report.js?v=' + v + '"></script><script src="ddkd-photos-v202.js?v=' + v + '"></script><script src="tran-xanh.js?v=' + v + '"></script><script src="kq3m.js?v=' + v + '"></script></body>');
   const keep = '<script type="text/plain" id="kl-src">' + Buffer.from(tpl, 'utf8').toString('base64') + '</script>' +
     '<script type="application/json" id="kl-tpl">' + read('kl-tpl.json') + '</script>' +
     '<script type="application/json" id="kl-hist">' + read('kl-hist.json') + '</script>' +
     '<script id="kl-lib">' + lib + '</script>';
   return html.replace('</body>', () => keep + '</body>');
 }
-const ASSETS = ['daily-report.css', 'daily-report.js', 'ddkd-photos-v202.js', 'tran-xanh.js', 'xlsx.full.min.js'];
+const ASSETS = ['daily-report.css', 'daily-report.js', 'ddkd-photos-v202.js', 'tran-xanh.js', 'kq3m.js', 'xlsx.full.min.js'];
 function writeSite(dir, html) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), html);
@@ -74,7 +74,7 @@ const lbl = k => 'Tháng ' + k.slice(5) + '/' + k.slice(0, 4);
 const NAV = [{ key: curKey, label: lbl(curKey), url: '', current: true }].concat(archives.filter(a => a.key !== curKey).map(a => ({ key: a.key, label: a.label, url: a.dir + '/', locked: true })));
 const navFor = (selfKey, prefix) => NAV.map(x => Object.assign({}, x, { url: prefix + x.url, self: x.key === selfKey }));
 const pending = curKey !== snapKey;
-const html = pending ? pendingHtml(curKey) : makeHtml(d, 'window.__KPI_ARCHIVES=' + js(archList) + ';window.__KPI_MONTH_NAV=' + js(navFor(curKey, '')) + ';');
+const html = pending ? pendingHtml(curKey) : makeHtml(d, 'window.__KPI_ARCHIVES=' + js(archList) + ';window.__KPI_MONTH_NAV=' + js(navFor(curKey, '')) + ';window.KQ_HIST=' + js(JSON.parse(read('kq-hist.json'))) + ';');
 function pendingHtml(k) {
   const nav = navFor(k, '');
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Dashboard KPI • ${lbl(k)}</title>
