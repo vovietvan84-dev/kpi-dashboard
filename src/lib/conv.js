@@ -351,6 +351,20 @@
     // ===== bonus tổng =====
     const ssB = bonusRec(null, 'SS ' + TEAM.toUpperCase(), TEAM, BR[Object.keys(BR).find(k => /^SS/i.test(k) && new RegExp(teamKey, 'i').test(k))]);
     const nppB = bonusRec(null, NPP + ' — TỔNG NPP', null, BR[Object.keys(BR).find(k => norm(k) === norm(NPP))]);
+    // ===== Bonus dạng bảng chung (từ T12: chương trình thay đổi theo tháng) — đọc nguyên khối theo tiêu đề =====
+    const B2 = (() => { if (bT < 0) return null; const T0 = B[bT] || [], R0 = B[bT + 1] || [], H0 = B[bT + 2] || []; const W = Math.max(T0.length, H0.length);
+      const starts = []; for (let j = 2; j < W; j++) if (str(T0[j])) starts.push(j); if (!starts.length) return null;
+      const progs = starts.map((s, i) => { const e = (starts[i + 1] || W) - 1; let last = s; for (let j = s; j <= e; j++) if (str(H0[j])) last = j;
+        const cols = []; for (let j = s; j <= last; j++) { let h = str(H0[j]).replace(/\s+/g, ' ').trim(); const rr = str(R0[j]).trim(); if (j > s && rr && h.length <= 4 && /:/.test(rr)) h += ' (' + rr.split(':')[0].trim() + ')'; cols.push(h); }
+        const rule = []; for (let j = s; j <= last; j++) if (str(R0[j])) rule.push(str(R0[j]).replace(/\s+/g, ' ').trim());
+        return { name: str(T0[s]).replace(/\s+/g, ' ').trim(), s, cols, rule: rule.join(' • ') }; });
+      const teamCodes = new Set(KPIS.map(k => k.code)); const rows = []; let ss = null, npp = null;
+      for (let i = bT + 3; i < B.length; i++) { const r = B[i]; if (!r) continue; const c0 = str(r[0]), c1 = str(r[1]).trim(); if (!c1) continue;
+        const vals = progs.map(p => p.cols.map((_, k) => { const v = r[p.s + k]; return typeof v === 'number' ? v : (str(v) || null); }));
+        if (isCode(c0)) { if (teamCodes.has(c0)) rows.push({ code: c0, rep: (KPIS.find(k => k.code === c0) || {}).rep || c1, v: vals }); }
+        else if (/^SS/i.test(c1) && new RegExp(teamKey, 'i').test(c1)) ss = { rep: c1, v: vals };
+        else if (norm(c1) === norm(NPP)) npp = { rep: c1, v: vals }; }
+      return rows.length ? { programs: progs.map(p => ({ name: p.name, cols: p.cols, rule: p.rule })), rows, ss, npp } : null; })();
     const notes = { mi: BN.mi || TPL.T_bonusNotes.mi, meat: BN.meat || TPL.T_bonusNotes.meat, combo: BN.combo || TPL.T_bonusNotes.combo, homey: BN.homey || '' };
 
     // ===== meta =====
@@ -389,7 +403,7 @@
     const T11 = { meta: { month: MK, label: `Tháng ${p2(MON)}/${YEAR}`, updated: today, workingDays: wd, elapsed: passed, progress: prog, combo: TPL.T_meta.combo },
       reps: TREPS, capmeta: { sku: SKUS, note: `TRACKING CẢNH BÁO CAP TRẦN: ${THV.filter(h => h.nOv).length} KH có SKU VƯỢT cap • ${THV.filter(h => !h.nOv && h.nNr).length} KH chỉ SẮP CHẠM cap • tổng DS vượt cap ${Math.round(sum(THV, h => h.dsNo)).toLocaleString('en-US')} đ` },
       cev: CEV.map(e => ({ c: e.c, rep: e.rep, d: e.d, g: e.g, q: e.q, v: e.v })), cevEst: [], cust: TCUST, hv: THV, gk: TGK, dp: TDP, gpar: GPAR,
-      bonus: { reps: TBON, ss: ssB, npp: nppB, notes }, fund: TFUND, ov: TOV, ovmeta: { meatPc: sum(TFUND, f => kv(byCode[f.code].r, C.lm)), meatLine: sum(KPIS, k => k.lppcMeatLine) },
+      bonus: { reps: TBON, ss: ssB, npp: nppB, notes }, bonus2: B2, fund: TFUND, ov: TOV, ovmeta: { meatPc: sum(TFUND, f => kv(byCode[f.code].r, C.lm)), meatLine: sum(KPIS, k => k.lppcMeatLine) },
       fx: { dates: DDS.map(dd => `${dd}/${p2(MON)}`), reps: FXREPS, on: FXON, xanh: { reps: FXX, list: [] }, nb: { reps: FXNB, list: nbList } },
       mtn: { days: allDays, reps: MTNREPS, kh: KHL, wd }, ovW: OVW, fxScope: TEAM, onTypes: ON7 };
 

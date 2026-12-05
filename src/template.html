@@ -2513,6 +2513,7 @@ function bonusPayout(row,field){return field==='kkm90Reward'&&row.kkm90SourceAva
 function bonusValue(value,unit){return unit==='money'?fmtMoney(value):fmtNumber(value)}
 function bonusCell(value,kind='money'){return kind==='pct'?fmtPct(value):kind==='number'?fmtNumber(value):fmtFull(value)}
 function renderBonus(){
+ if(window.T11_DATA&&window.T11_DATA.bonus2&&window.renderBonus2&&!DATA.meta.locked)return window.renderBonus2();
  if((DATA.meta.monthNumber===11||DATA.meta.ui11))return renderBonus11();
  if((DATA.meta.monthNumber===11||DATA.meta.ui11))return renderBonus11();
  if(DATA.meta.bonusSchema==='october-2026-rewards-v2')return renderCurrentBonus();
