@@ -1,0 +1,113 @@
+{
+"month": "2026-12",
+"source": "TRAFFIC_T12.xlsx · sheet Traffic",
+"weeks": [
+"W1 (1/12-5/12",
+"W2 (7/12-12/12)",
+"W3 (14/12-19/12)",
+"W4 (21/12-26/12)",
+"W5 (28/12-31/12)"
+],
+"rows": [
+{
+"name": "ASO Focus - Trận Xanh",
+"w": [
+"17%MCP hết tuần 3 xong",
+"",
+"",
+"",
+""
+]
+},
+{
+"name": "ASO Focus - Trận Vàng",
+"w": [
+"35Aso/DDKD",
+"",
+"",
+"",
+""
+]
+},
+{
+"name": "Totoal KH HV TG",
+"w": [
+"Hết tuần 1 , ngày 7 ( Nhóm ĐS ) Phướn , A5",
+"Hết Tuần 2 , ngày 13/12 mỗi DDKD xong KH TG Phủ dày đồng ý CT Tết",
+"",
+"",
+""
+]
+},
+{
+"name": "Hình ảnh TB Ấn tượng",
+"w": [
+"Hết W1 Mời xong",
+"Hết tuần 2 đủ hình mỗi DDKD 1 Suất",
+"",
+"",
+""
+]
+},
+{
+"name": "Quét QR Ớt",
+"w": [
+"Lấy danh sách KH đã mua Ớt có QR - Quét mỗi ngày - mỗi tuyến khi viếng thăm",
+"",
+"",
+"",
+""
+]
+},
+{
+"name": "TB OMC cây thùng",
+"w": [
+"ĐK và làm xong trước ngày 12/12",
+"",
+"",
+"",
+""
+]
+},
+{
+"name": "TB Kệ Meat ngày 10 về",
+"w": [
+"Mời trước kệ Meat kệ về ĐK liền ĐK trước 15 xong , Mỗi DDKD 2 suất",
+"",
+"",
+"",
+""
+]
+},
+{
+"name": "Đơn hàng Combo",
+"w": [
+"5% KH có đơn combo",
+"40% KH có đơn combo",
+"80% KH có đơn combo",
+"",
+""
+]
+},
+{
+"name": "Phủ dày",
+"w": [
+"Ưu tiên PSDS 80% KH Hội viên\nHV Đại sứ : 100% KH HV Đại sứ PSDS có 2 Brand yêu cầu (OMC , CF Vina , Tea365 , 247 )\nHV VIP : 74% Hội viên VIP có PSDS ( 50% Target của 4 Brand )",
+"",
+"",
+"",
+""
+]
+},
+{
+"name": "MEAT Thần tài",
+"w": [
+"RR 6789 => trên 3tr mời chào Thần tài MEAT",
+"",
+"",
+"",
+""
+]
+}
+]
+}

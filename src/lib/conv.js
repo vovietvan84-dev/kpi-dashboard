@@ -1,7 +1,7 @@
 // conv.js — chuyển file Tracking KPI T11 (.xlsb) sang cấu trúc dữ liệu của dashboard "KPI Studio".
 // Chạy được trong Node (build) và trình duyệt (nút Nạp file T11).
 (function (root) {
-  const SHEETS = ['KPI THÁNG', 'MCP', '061 new', 'ĐH Combo total', 'DSKH Combo', 'Sheet10', 'HV11 • Tracking', 'Pivot', 'Cap Tran', 'T.Bày', 'Bonus', 'LE', 'SINH NHẬT THÁNG', 'Data_Chỉ tiêu', 'Trận Xanh'];
+  const SHEETS = ['KPI THÁNG', 'MCP', '061 new', 'ĐH Combo total', 'DSKH Combo', 'Sheet10', 'HV11 • Tracking', 'Pivot', 'Cap Tran', 'T.Bày', 'Bonus', 'LE', 'SINH NHẬT THÁNG', 'Data_Chỉ tiêu', 'Trận Xanh', 'Log Combo'].concat(Array.from({ length: 12 }, (_, i) => 'HV' + String(i + 1).padStart(2, '0') + ' • Tracking'), Array.from({ length: 9 }, (_, i) => 'HV' + (i + 1) + ' • Tracking'));
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && !isNaN(+v.replace(/,/g, '')) ? +v.replace(/,/g, '') : 0);
   const str = v => (v == null ? '' : String(v)).trim();
   const norm = s => str(s).normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
@@ -351,6 +351,52 @@
     // ===== bonus tổng =====
     const ssB = bonusRec(null, 'SS ' + TEAM.toUpperCase(), TEAM, BR[Object.keys(BR).find(k => /^SS/i.test(k) && new RegExp(teamKey, 'i').test(k))]);
     const nppB = bonusRec(null, NPP + ' — TỔNG NPP', null, BR[Object.keys(BR).find(k => norm(k) === norm(NPP))]);
+    // ===== TRAFFIC theo tuần (tháng đang chạy) =====
+    const TRAFFIC = (() => { try {
+      const nd = new Date(YEAR, MON, 0).getDate(); const weeks = []; let cur = null;
+      for (let d = 1; d <= nd; d++) { const dow = new Date(YEAR, MON - 1, d).getDay(); if (!cur) { cur = { from: d, to: d, wd: 0 }; weeks.push(cur); } cur.to = d; if (dow !== 0) cur.wd++; if (dow === 0) cur = null; }
+      let cw = 0; weeks.forEach((w, i) => { w.k = 'W' + (i + 1); cw += w.wd; w.cwd = cw; const lastWd = w.to - (new Date(YEAR, MON - 1, w.to).getDay() === 0 ? 1 : 0); w.label = w.k + ' (' + w.from + '–' + lastWd + '/' + MON + ')'; });
+      const wk = d => weeks.findIndex(w => d >= w.from && d <= w.to);
+      const asOf = L.reduce((m, l) => Math.max(m, +l.dd || 0), 0) || td[0];
+      const reps = REPS.map(x => x.name), codeName = {}; REPS.forEach(x => codeName[x.code] = x.name);
+      const firstBy = (pred) => { const f = {}; L.forEach(l => { if (!pred(l)) return; const k = l.nv + '|' + l.c, d = +l.dd; if (!f[k] || d < f[k]) f[k] = d; }); return f; };
+      const cumOf = (first) => { const r = {}; reps.forEach(n => r[n] = weeks.map(() => 0)); Object.entries(first).forEach(([k, d]) => { const n = codeName[k.split('|')[0]]; if (!n) return; const w = wk(d); for (let i = Math.max(0, w); i < weeks.length; i++) r[n][i]++; }); return r; };
+      const items = [];
+      const mcpN = {}; REPS.forEach(x => mcpN[x.name] = (outsBy[x.code] || []).length);
+      const prorata = (dl) => weeks.map(w => Math.min(1, w.cwd / weeks[dl].cwd));
+      if (isTX) items.push({ id: 'tx', name: 'ASO Focus – Trận Xanh', sub: FOCUS.xanh || '', rule: '17% KH MCP có mua, xong hết tuần 3', deadline: Math.min(2, weeks.length - 1), ms: prorata(Math.min(2, weeks.length - 1)), unit: 'KH',
+        reps: Object.fromEntries(reps.map(n => [n, { base: mcpN[n], target: Math.ceil(mcpN[n] * 0.17) }])), cum: cumOf(firstBy(l => isTX(l) && l.v > 0)) });
+      if (isTV) items.push({ id: 'tv', name: 'ASO Focus – Trận Vàng', sub: FOCUS.vang || '', rule: '35 ASO / ĐDKD, hết tháng', deadline: weeks.length - 1, ms: prorata(weeks.length - 1), unit: 'KH',
+        reps: Object.fromEntries(reps.map(n => [n, { base: 0, target: 35 }])), cum: cumOf(firstBy(l => isTV(l) && l.v > 0)) });
+      // Combo OFF
+      const LC = A('Log Combo'); const lh = LC.findIndex(r => r && str(r[0]) === 'Mã ĐH');
+      const DKc = A('DSKH Combo'); const offBase = {}; const offSet = new Set();
+      if (DKc.length) { const h = DKc[0].map(str); const ix = n => h.findIndex(x => norm(x) === norm(n)); const kc = ix('OUTLET_CD'), ku = ix('SM UID'), kg = ix('PROMO_GROUP');
+        for (let i = 1; i < DKc.length; i++) { const r = DKc[i]; if (!r || !/OFF/i.test(str(r[kg]))) continue; const n = codeName[str(r[ku])]; if (!n) continue; const k = str(r[ku]) + '|' + str(r[kc]); if (offSet.has(k)) continue; offSet.add(k); offBase[n] = (offBase[n] || 0) + 1; } }
+      if (lh >= 0) { const h = LC[lh].map(str); const ix = n => h.findIndex(x => norm(x) === norm(n)); const kd = ix('Ngày ĐH'), kc = ix('Mã CH'), ku = ix('Mã ĐDKD'), ko = ix('Đạt OFF VIP1'), kst = ix('Tình trạng');
+        const f = {}; for (let i = lh + 1; i < LC.length; i++) { const r = LC[i]; if (!r || !str(r[0])) continue; if (!num(r[ko])) continue; if (/hủy/i.test(str(r[kst]))) continue; const d = pd(r[kd]); if (!d || d[1] !== MON) continue; const k = str(r[ku]) + '|' + str(r[kc]); if (!codeName[str(r[ku])]) continue; if (!f[k] || d[0] < f[k]) f[k] = d[0]; }
+        const msC = weeks.map((w, i) => [0.05, 0.40, 0.80][i] != null ? [0.05, 0.40, 0.80][i] : 0.80);
+        items.push({ id: 'combo', name: 'Đơn hàng Combo OFF', sub: 'KH trong danh sách Combo OFF có đơn đạt Combo OFF VIP1', rule: 'W1 5% · W2 40% · W3 80% KH có đơn combo, giữ 80% tới cuối tháng', deadline: Math.min(2, weeks.length - 1), ms: msC.map(x => x / 0.8), unit: 'KH',
+          reps: Object.fromEntries(reps.map(n => [n, { base: offBase[n] || 0, target: Math.ceil((offBase[n] || 0) * 0.8) }])), cum: cumOf(f) }); }
+      // Hội viên (sheet HVmm • Tracking của tháng)
+      const hvName = Object.keys(wb.Sheets).find(n => new RegExp('^HV0?' + MON + ' • Tracking$').test(n));
+      if (hvName) { const HVt = A(hvName); const hh = HVt.findIndex(r => r && str(r[0]) === 'SM UID');
+        if (hh >= 0) { const h = HVt[hh].map(str); const ic = h.findIndex(x => /^Mã KH/.test(x)), ig = h.findIndex(x => /^Nhóm hội viên/.test(x));
+          const mem = []; for (let i = hh + 1; i < HVt.length; i++) { const r = HVt[i]; if (!r || !str(r[0])) continue; const n = codeName[str(r[0])]; if (!n) continue; mem.push({ n, code: str(r[0]), c: str(r[ic]), ds: /DAISU|ĐẠI SỨ|DAI SU/i.test(str(r[ig])) }); }
+          const B4 = [['OMC', /Omachi/i], ['Vinacafé', /Vinacaf/i], ['Tea365', /Tea 365|Búp Non/i], ['Wake up 247', /Wake up 247/i]];
+          const byC = {}; L.forEach(l => { if (!(l.v > 0)) return; (byC[l.c] = byC[l.c] || []).push(l); });
+          const memCum = (list, ok) => { const r = {}; reps.forEach(n => r[n] = weeks.map(() => 0)); list.forEach(m => { const ls = (byC[m.c] || []).slice().sort((a, b) => +a.dd - +b.dd); let hit = -1; const st = { v: 0, b: new Set(), v4: 0 };
+              for (const l of ls) { st.v += l.v; const bi = B4.findIndex(b => b[1].test(l.g) || b[1].test(l.sn)); if (bi >= 0) { st.b.add(bi); st.v4 += l.v; } if (ok(st)) { hit = wk(+l.dd); break; } }
+              if (hit >= 0) for (let i = hit; i < weeks.length; i++) r[m.n][i]++; }); return r; };
+          const cntBy = (list) => { const o = {}; list.forEach(m => o[m.n] = (o[m.n] || 0) + 1); return o; };
+          const all = mem, dsL = mem.filter(m => m.ds), vipL = mem.filter(m => !m.ds);
+          const cA = cntBy(all), cD = cntBy(dsL), cV = cntBy(vipL), last = weeks.length - 1;
+          items.push({ id: 'hv', name: 'Phủ dày hội viên', sub: 'KH hội viên có phát sinh doanh số', rule: 'Ưu tiên PSDS 80% KH hội viên', deadline: last, ms: prorata(last), unit: 'KH', reps: Object.fromEntries(reps.map(n => [n, { base: cA[n] || 0, target: Math.ceil((cA[n] || 0) * 0.8) }])), cum: memCum(all, st => st.v > 0) });
+          items.push({ id: 'hvds', name: 'HV Đại sứ', sub: 'Có PSDS từ 2 nhãn trở lên trong 4 nhãn: OMC, Vinacafé, Tea365, Wake up 247', rule: '100% KH HV Đại sứ', deadline: last, ms: prorata(last), unit: 'KH', reps: Object.fromEntries(reps.map(n => [n, { base: cD[n] || 0, target: cD[n] || 0 }])), cum: memCum(dsL, st => st.b.size >= 2) });
+          items.push({ id: 'hvvip', name: 'HV VIP', sub: 'Doanh số 4 nhãn (OMC, Vinacafé, Tea365, Wake up 247) ≥ 250.000đ = 50% mức 500.000đ của VIP', rule: '74% hội viên VIP', deadline: last, ms: prorata(last), unit: 'KH', reps: Object.fromEntries(reps.map(n => [n, { base: cV[n] || 0, target: Math.ceil((cV[n] || 0) * 0.74) }])), cum: memCum(vipL, st => st.v4 >= 250000) }); } }
+      return { month: MK, year: YEAR, mon: MON, asOf, weeks: weeks.map(w => ({ k: w.k, label: w.label, from: w.from, to: w.to, wd: w.wd, cwd: w.cwd })), reps, items };
+    } catch (e) { warn.push('Không dựng được Traffic tuần: ' + (e && e.message)); return null; } })();
+
     // ===== Bonus dạng bảng chung (từ T12: chương trình thay đổi theo tháng) — đọc nguyên khối theo tiêu đề =====
     const B2 = (() => { if (bT < 0) return null; const T0 = B[bT] || [], R0 = B[bT + 1] || [], H0 = B[bT + 2] || []; const W = Math.max(T0.length, H0.length);
       const starts = []; for (let j = 2; j < W; j++) if (str(T0[j])) starts.push(j); if (!starts.length) return null;
@@ -447,7 +493,7 @@
     if (!TX && isTX) { try { TX = genFocus(isTX, 'TRẬN XANH', FOCUS.xanh, TXH); } catch (e) { warn.push('Không dựng được tab Trận Xanh từ đơn hàng: ' + (e && e.message)); } }
     let TV = null; if (TVH) { try { TV = genFocus(isTV, 'TRẬN VÀNG', FOCUS.vang, TVH); } catch (e) { warn.push('Không dựng được Trận Vàng từ đơn hàng: ' + (e && e.message)); } }
     if (!TX) warn.push('Không thấy sheet Trận Xanh — tab Trận Xanh sẽ trống');
-    return { KPI_MONTHS: MONTHS, KPI_DAILY: DAILY, KPI_MONTHLY_DETAIL: MD, T11_DATA: T11, BDAY, TRAN_XANH: TX, TRAN_VANG: TV, warn, info: { reps: REPS.length, team: TEAM, npp: NPP, today } };
+    return { KPI_MONTHS: MONTHS, KPI_DAILY: DAILY, KPI_MONTHLY_DETAIL: MD, T11_DATA: T11, BDAY, TRAN_XANH: TX, TRAN_VANG: TV, TRAFFIC, warn, info: { reps: REPS.length, team: TEAM, npp: NPP, today } };
   }
   function readWorkbook(XLSX, fixXlsb, buf) { return XLSX.read(fixXlsb(XLSX, buf), { type: 'array', sheets: SHEETS, cellFormula: false, cellHTML: false, cellText: false, cellStyles: false }); }
   const api = { convert, readWorkbook, SHEETS };

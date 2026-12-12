@@ -55,16 +55,16 @@ function makeHtml(d, extra) {
     .replace('/*KPI_MONTHLY_DETAIL*/', () => 'window.KPI_MONTHLY_DETAIL=' + js(d.KPI_MONTHLY_DETAIL) + ';')
     .replace('/*T11_DATA*/', () => 'window.T11_DATA=' + js(d.T11_DATA) + ';window.__kplUploaded=null;')
     .replace('/*BDAY*/', () => js(d.BDAY))
-    .replace('/*TRAN_XANH*/', () => 'window.TRAN_XANH=' + js(d.TRAN_XANH || null) + ';window.TRAN_VANG=' + js(d.TRAN_VANG || null) + ';' + extra);
+    .replace('/*TRAN_XANH*/', () => 'window.TRAN_XANH=' + js(d.TRAN_XANH || null) + ';window.TRAN_VANG=' + js(d.TRAN_VANG || null) + ';window.TRAFFIC=' + js(d.TRAFFIC || null) + ';window.TRAFFIC_PLAN=' + js((() => { try { const P = JSON.parse(read('traffic-plan.json')); return d.TRAFFIC && P.month === d.TRAFFIC.month ? P : null; } catch (e) { return null; } })()) + ';' + extra);
   html = html.replace('</head>', '<link rel="stylesheet" href="daily-report.css?v=' + v + '"></head>');
-  html = html.replace('</body>', () => '<script src="daily-report.js?v=' + v + '"></script><script src="ddkd-photos-v202.js?v=' + v + '"></script><script src="tran-xanh.js?v=' + v + '"></script><script src="tran-vang.js?v=' + v + '"></script><script src="kq3m.js?v=' + v + '"></script><script src="bonus12.js?v=' + v + '"></script></body>');
+  html = html.replace('</body>', () => '<script src="daily-report.js?v=' + v + '"></script><script src="ddkd-photos-v202.js?v=' + v + '"></script><script src="tran-xanh.js?v=' + v + '"></script><script src="tran-vang.js?v=' + v + '"></script><script src="kq3m.js?v=' + v + '"></script><script src="bonus12.js?v=' + v + '"></script><script src="traffic.js?v=' + v + '"></script></body>');
   const keep = '<script type="text/plain" id="kl-src">' + Buffer.from(tpl, 'utf8').toString('base64') + '</script>' +
     '<script type="application/json" id="kl-tpl">' + read('kl-tpl.json') + '</script>' +
     '<script type="application/json" id="kl-hist">' + read('kl-hist.json') + '</script>' +
     '<script id="kl-lib">' + lib + '</script>';
   return html.replace('</body>', () => keep + '</body>');
 }
-const ASSETS = ['daily-report.css', 'daily-report.js', 'ddkd-photos-v202.js', 'tran-xanh.js', 'tran-vang.js', 'kq3m.js', 'bonus12.js', 'xlsx.full.min.js'];
+const ASSETS = ['daily-report.css', 'daily-report.js', 'ddkd-photos-v202.js', 'tran-xanh.js', 'tran-vang.js', 'kq3m.js', 'bonus12.js', 'traffic.js', 'xlsx.full.min.js'];
 function writeSite(dir, html) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), html);
