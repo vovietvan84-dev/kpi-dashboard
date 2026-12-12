@@ -14,7 +14,7 @@ var CSS = '#tf{--g:#0f9d58;--y:#c98a00;--r:#c62828;--ink:#1d1b19;--mut:#6b6560;-
   '#tf thead th{position:sticky;top:0;background:#e6f0f4!important;color:#0b3954!important;font-size:11px;text-transform:uppercase;z-index:2;white-space:normal;min-width:76px}' +
   '#tf td:first-child,#tf th:first-child{position:sticky;left:0;text-align:left;background:var(--card);z-index:1;font-weight:600;min-width:170px;white-space:normal}#tf thead th:first-child{z-index:3}' +
   '#tf tr.team td{background:#f4f8fa;font-weight:800}#tf td small{display:block;font-size:10.5px;color:var(--mut);font-weight:500}' +
-  '#tf .ok{background:#e4f6ea;color:var(--g);font-weight:800}#tf .mid{background:#fff4d6;color:#9a6a00;font-weight:800}#tf .no{background:#fde6e6;color:var(--r);font-weight:800}#tf .fut{color:#b3aba5}' +
+  '#tf td.ok,#tf .ok{background:#e4f6ea!important;color:var(--g)!important;font-weight:800}#tf td.mid,#tf .mid{background:#fff4d6!important;color:#9a6a00!important;font-weight:800}#tf td.no,#tf .no{background:#fde6e6!important;color:var(--r)!important;font-weight:800}#tf td.ok small,#tf td.mid small,#tf td.no small{color:inherit;opacity:.85}#tf .fut{color:#b3aba5}' +
   '#tf .note{font-size:12px;color:var(--mut);line-height:1.6;margin-top:10px}#tf .tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}' +
   '@media(max-width:720px){#tf .hero{padding:16px}#tf .hero h2{font-size:20px}#tf .wks{grid-template-columns:repeat(3,minmax(0,1fr))}#tf table{font-size:12px}#tf td:first-child,#tf th:first-child{min-width:128px}}';
 
@@ -89,11 +89,30 @@ function render(){
   var ins = [];
   T.items.forEach(function(x){ var bad = reps.filter(function(n){ var s = stat(M, x, repRow(x, n), wsel); return s.k === 'no'; }); if (bad.length && bad.length <= 5) ins.push('<b>' + esc(x.name) + '</b>: dưới 80% mốc ' + W[wsel].k + ' – ' + bad.map(esc).join(', ')); else if (bad.length) ins.push('<b>' + esc(x.name) + '</b>: ' + bad.length + '/' + reps.length + ' ĐDKD dưới 80% mốc ' + W[wsel].k); });
 
-  // 4. Hạng mục theo dõi thủ công
-  var P = window.TRAFFIC_PLAN, auto = /Trận Xanh|Trận Vàng|Combo|Phủ dày/i;
-  var man = P && P.rows ? P.rows.filter(function(r){ return !auto.test(r.name); }) : [];
-  var mH = '<tr><th>Hạng mục</th>' + (P ? P.weeks : W.map(function(w){ return w.label; })).map(function(h){ return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>';
-  var mB = man.map(function(r){ return '<tr><td>' + esc(r.name) + '</td>' + r.w.map(function(t){ return '<td style="white-space:normal;text-align:left;min-width:150px">' + esc(t).replace(/\n/g, '<br>') + '</td>'; }).join('') + '</tr>'; }).join('');
+  // 4. Hạng mục trưng bày / tham gia (chấm theo trạng thái hiện tại so với deadline)
+  var C = T.checks || [], cols = [];
+  C.forEach(function(c){ c.steps.forEach(function(st){ cols.push({ c: c, st: st }); }); });
+  var evalCell = function(c, st, r){
+    if (!c.reps || st.f === 'none') return { txt: '', k: '' };
+    var v, need, ok;
+    if (st.f === 'reg'){ v = r.reg; need = st.t; ok = need ? v >= need : null; return { txt: nf(v) + (need ? ' / ' + nf(need) : ' KH'), k: ok, sub: need ? '' : 'đã ĐK' }; }
+    if (st.f === 'done'){ v = r.done; need = st.t; return { txt: nf(v) + ' / ' + nf(need), k: v >= need, sub: 'đủ hình' }; }
+    if (st.f === 'all'){ return { txt: nf(r.done) + ' / ' + nf(r.reg), k: r.reg >= 1 && r.done >= r.reg, sub: 'đã chụp / ĐK' }; }
+    if (st.f === 'ds'){ if (!r.dsN) return { txt: '–', k: null }; return { txt: nf(r.dsT) + ' / ' + nf(r.dsN), k: r.dsT >= r.dsN, sub: 'Đại sứ TG' }; }
+    if (st.f === 'allp'){ return { txt: nf(r.allT) + ' / ' + nf(r.allN), k: r.allT >= r.allN, sub: 'hội viên TG' }; }
+    return { txt: '', k: '' };
+  };
+  var ckTd = function(e, st){ if (e.k === '' ) return '<td class="fut">Chưa có phần thực hiện</td>'; if (e.k === null) return '<td>' + e.txt + (e.sub ? '<small>' + e.sub + '</small>' : '') + '</td>';
+    var late = st.w < M.wi, cls = e.k ? 'ok' : (late ? 'no' : 'mid');
+    return '<td class="' + cls + '">' + e.txt + '<small>' + (e.k ? '✓ Đạt' : late ? '✗ Trễ hạn' : '✗ Chưa xong · hạn ' + W[st.w].k) + (e.sub ? ' · ' + e.sub : '') + '</small></td>'; };
+  var cH = '<tr><th>ĐDKD</th>' + cols.map(function(x){ return '<th style="min-width:130px">' + esc(x.c.name) + '<br><span style="font-weight:600;text-transform:none">' + esc(x.st.text) + '</span></th>'; }).join('') + '</tr>';
+  var sumR = function(c){ var o = {}; reps.forEach(function(n){ var r = c.reps[n] || {}; Object.keys(r).forEach(function(k){ o[k] = (o[k] || 0) + r[k]; }); }); return o; };
+  var cTeam = rep ? '' : '<tr class="team"><td>TOTAL GS VĂN</td>' + cols.map(function(x){ var c = x.c, st = x.st; if (!c.reps || st.f === 'none') return '<td class="fut">Chưa có phần thực hiện</td>';
+      var tot = sumR(c), e = evalCell(c, st, tot); if ((st.f === 'reg' || st.f === 'done') && st.t) e = { txt: nf(tot[st.f]) + ' / ' + nf(st.t * reps.length), k: null };
+      var ks = reps.map(function(n){ return evalCell(c, st, c.reps[n] || {}).k; }).filter(function(k){ return k === true || k === false; }), nOk = ks.filter(function(k){ return k; }).length, nT = ks.length;
+      return '<td' + (nT ? ' class="' + (nOk === nT ? 'ok' : (st.w < M.wi ? 'no' : 'mid')) + '"' : '') + '>' + e.txt + '<small>' + (nT ? nOk + '/' + nT + ' ĐDKD đạt' : (e.sub || '')) + '</small></td>'; }).join('') + '</tr>';
+  var cB = cTeam + reps.map(function(n){ return '<tr><td>' + esc(n) + '</td>' + cols.map(function(x){ return ckTd(evalCell(x.c, x.st, (x.c.reps || {})[n] || {}), x.st); }).join('') + '</tr>'; }).join('');
+  var cSrc = C.filter(function(c){ return c.src; }).map(function(c){ return esc(c.name) + ': ' + esc(c.src); }).join(' · ');
 
   var wchips = '<div class="chips">' + W.map(function(w, i){ return '<button type="button" data-tfw="' + i + '" class="' + (i === wsel ? 'on' : '') + '"' + (i > M.wi ? ' disabled style="opacity:.45"' : '') + '>' + esc(w.label) + '</button>'; }).join('') + '</div>';
   var ichips = '<div class="chips">' + T.items.map(function(x, j){ return '<button type="button" data-tfi="' + j + '" class="' + (j === window.__tfItem ? 'on' : '') + '">' + esc(x.name.replace('ASO Focus – ', '')) + '</button>'; }).join('') + '</div>';
@@ -107,8 +126,8 @@ function render(){
     '<div class="wrap"><table id="tfDet"><thead>' + dH + '</thead><tbody>' + dB + '</tbody></table></div></div>' +
     '<div class="panel"><div class="head"><div><h3>AI ĐẠT · AI CHƯA ĐẠT · ' + esc(W[wsel].label) + '</h3><p>ĐDKD × hạng mục tại mốc tuần đang chọn (đổi tuần ở bảng Tổng quan)</p></div><button class="btn" type="button" data-tfx="tfSc">⇩ Xuất Excel</button></div>' +
     '<div class="wrap"><table id="tfSc"><thead>' + sH + '</thead><tbody>' + sB + '</tbody></table></div></div>' +
-    (man.length ? '<div class="panel"><div class="head"><div><h3>HẠNG MỤC THEO DÕI THỦ CÔNG</h3><p>Deadline theo file ' + esc(P.source) + ' · file Tracking KPI chưa có dữ liệu để chấm tự động</p></div></div><div class="wrap"><table><thead>' + mH + '</thead><tbody>' + mB + '</tbody></table></div>' +
-      '<div class="note">Thiếu dữ liệu để chấm tự động: cần thêm danh sách KH đã đồng ý CT Tết/hình trưng bày/đăng ký kệ (mã KH, ĐDKD, ngày) và log quét QR Ớt.</div></div>' : '') +
+    (cols.length ? '<div class="panel"><div class="head"><div><h3>TRƯNG BÀY & THAM GIA · THEO DEADLINE</h3><p>Chấm theo trạng thái hiện tại trong file so với deadline (file không có ngày đăng ký/chụp) · xanh = đạt, vàng = chưa xong nhưng còn hạn, đỏ = trễ hạn</p></div><button class="btn" type="button" data-tfx="tfCk">⇩ Xuất Excel</button></div>' +
+      '<div class="wrap"><table id="tfCk"><thead>' + cH + '</thead><tbody>' + cB + '</tbody></table></div><div class="note">Nguồn: ' + cSrc + '. Đếm theo số KH (mỗi cửa hàng tính 1 lần), bỏ đăng ký bị hủy/từ chối.</div></div>' : '') +
     '<div class="panel"><div class="note"><b>Cách tính:</b> lũy kế = số KH đạt điều kiện tính từ ngày 1 tới hết tuần (đơn 061 new, không tính hàng KM, bỏ đơn hủy). ' +
     'Trận Xanh = KH có đơn Coffee, CT = 17% MCP của ĐDKD, xong hết W3. Trận Vàng = KH có đơn ' + esc((T.items.filter(function(x){ return x.id === 'tv'; })[0] || {}).sub || '') + ', 35 ASO/ĐDKD hết tháng. ' +
     'Combo OFF = KH trong danh sách Combo OFF (sheet DSKH Combo) có đơn đạt Combo OFF VIP1 (sheet Log Combo): W1 5%, W2 40%, W3 80%. ' +

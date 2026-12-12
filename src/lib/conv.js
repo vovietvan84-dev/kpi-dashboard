@@ -1,7 +1,7 @@
 // conv.js — chuyển file Tracking KPI T11 (.xlsb) sang cấu trúc dữ liệu của dashboard "KPI Studio".
 // Chạy được trong Node (build) và trình duyệt (nút Nạp file T11).
 (function (root) {
-  const SHEETS = ['KPI THÁNG', 'MCP', '061 new', 'ĐH Combo total', 'DSKH Combo', 'Sheet10', 'HV11 • Tracking', 'Pivot', 'Cap Tran', 'T.Bày', 'Bonus', 'LE', 'SINH NHẬT THÁNG', 'Data_Chỉ tiêu', 'Trận Xanh', 'Log Combo'].concat(Array.from({ length: 12 }, (_, i) => 'HV' + String(i + 1).padStart(2, '0') + ' • Tracking'), Array.from({ length: 9 }, (_, i) => 'HV' + (i + 1) + ' • Tracking'));
+  const SHEETS = ['KPI THÁNG', 'MCP', '061 new', 'ĐH Combo total', 'DSKH Combo', 'Sheet10', 'HV11 • Tracking', 'Pivot', 'Cap Tran', 'T.Bày', 'Bonus', 'LE', 'SINH NHẬT THÁNG', 'Data_Chỉ tiêu', 'Trận Xanh', 'Log Combo', 'TB trên Onetech'].concat(Array.from({ length: 12 }, (_, i) => 'HV' + String(i + 1).padStart(2, '0') + ' • Tracking'), Array.from({ length: 9 }, (_, i) => 'HV' + (i + 1) + ' • Tracking'));
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && !isNaN(+v.replace(/,/g, '')) ? +v.replace(/,/g, '') : 0);
   const str = v => (v == null ? '' : String(v)).trim();
   const norm = s => str(s).normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
@@ -394,7 +394,23 @@
           items.push({ id: 'hv', name: 'Phủ dày hội viên', sub: 'KH hội viên có phát sinh doanh số', rule: 'Ưu tiên PSDS 80% KH hội viên', deadline: last, ms: prorata(last), unit: 'KH', reps: Object.fromEntries(reps.map(n => [n, { base: cA[n] || 0, target: Math.ceil((cA[n] || 0) * 0.8) }])), cum: memCum(all, st => st.v > 0) });
           items.push({ id: 'hvds', name: 'HV Đại sứ', sub: 'Có PSDS từ 2 nhãn trở lên trong 4 nhãn: OMC, Vinacafé, Tea365, Wake up 247', rule: '100% KH HV Đại sứ', deadline: last, ms: prorata(last), unit: 'KH', reps: Object.fromEntries(reps.map(n => [n, { base: cD[n] || 0, target: cD[n] || 0 }])), cum: memCum(dsL, st => st.b.size >= 2) });
           items.push({ id: 'hvvip', name: 'HV VIP', sub: 'Doanh số 4 nhãn (OMC, Vinacafé, Tea365, Wake up 247) ≥ 250.000đ = 50% mức 500.000đ của VIP', rule: '74% hội viên VIP', deadline: last, ms: prorata(last), unit: 'KH', reps: Object.fromEntries(reps.map(n => [n, { base: cV[n] || 0, target: Math.ceil((cV[n] || 0) * 0.74) }])), cum: memCum(vipL, st => st.v4 >= 250000) }); } }
-      return { month: MK, year: YEAR, mon: MON, asOf, weeks: weeks.map(w => ({ k: w.k, label: w.label, from: w.from, to: w.to, wd: w.wd, cwd: w.cwd })), reps, items };
+      // ===== hạng mục trưng bày / tham gia (không có ngày → chấm theo trạng thái hiện tại so với deadline) =====
+      const checks = [];
+      const wOfDay = d => Math.max(0, wk(d));
+      const OT = A('TB trên Onetech'); const oh = OT.findIndex(r => r && r.some(v => str(v) === 'Mã NVBH'));
+      if (oh >= 0) { const h = OT[oh].map(str); const ix = n => h.indexOf(n); const kn = ix('Tên CT'), kc = ix('Mã CH'), kv = ix('Mã NVBH'), kst = ix('Trạng thái'), kp = ix('Số bộ ảnh đã chụp');
+        const prog = (re) => { const o = {}; reps.forEach(n => o[n] = { reg: 0, done: 0, kh: new Set() }); for (let i = oh + 1; i < OT.length; i++) { const r = OT[i]; if (!r || !re.test(str(r[kn]))) continue; if (/hủy|từ chối/i.test(str(r[kst]))) continue; const n = codeName[str(r[kv])]; if (!n) continue; const c = str(r[kc]); if (o[n].kh.has(c)) continue; o[n].kh.add(c); o[n].reg++; if (num(r[kp]) >= 1) o[n].done++; } reps.forEach(n => delete o[n].kh); return o; };
+        const at = prog(/Ấn tượng Tết Masan/i), omc = prog(/Ấn tượng mì Omachi/i), km = prog(/Đại sứ Ngành hàng Thịt/i), tl = prog(/tích lũy Ngành hàng Thịt/i);
+        checks.push({ id: 'antuong', name: 'Hình ảnh TB Ấn tượng', src: 'Onetech · Ấn tượng Tết Masan', steps: [{ w: 0, text: 'Hết W1: mời xong (≥1 KH đăng ký)', f: 'reg', t: 1 }, { w: 1, text: 'Hết W2: đủ hình, mỗi ĐDKD 1 suất', f: 'done', t: 1 }], reps: at });
+        checks.push({ id: 'omc', name: 'TB cây thùng OMC', src: 'Onetech · Ấn tượng mì Omachi TẾT', steps: [{ w: wOfDay(12), text: 'ĐK và làm xong trước 12/12 (KH đăng ký đều đã chụp hình)', f: 'all', t: 1 }], reps: omc });
+        checks.push({ id: 'kemeat', name: 'TB Kệ Meat', src: 'Onetech · Cuộc thi ảnh Đại sứ ngành hàng Thịt chế biến (kệ sắt/kệ vuông)', steps: [{ w: wOfDay(15), text: 'ĐK trước 15/12, mỗi ĐDKD 2 suất', f: 'reg', t: 2 }], reps: km });
+        checks.push({ id: 'thantai', name: 'Meat Thần tài (Tích lũy Xúc xích)', src: 'Onetech · Chương trình tích lũy ngành hàng Thịt chế biến', steps: [{ w: weeks.length - 1, text: 'RR 6789 ⇒ KH trên 3tr mời chào Thần tài Meat (file chưa có chỉ tiêu số KH)', f: 'reg', t: 0 }], reps: tl }); }
+      const hvN2 = Object.keys(wb.Sheets).find(n => new RegExp('^HV0?' + MON + ' • Tracking$').test(n));
+      if (hvN2) { const HVt = A(hvN2); const hh = HVt.findIndex(r => r && str(r[0]) === 'SM UID'); if (hh >= 0) { const h = HVt[hh].map(str); const ig = h.findIndex(x => /^Nhóm hội viên/.test(x)), it = h.findIndex(x => /^Trạng thái tham gia/.test(x));
+        const o = {}; reps.forEach(n => o[n] = { dsN: 0, dsT: 0, allN: 0, allT: 0 }); for (let i = hh + 1; i < HVt.length; i++) { const r = HVt[i]; if (!r || !str(r[0])) continue; const n = codeName[str(r[0])]; if (!n) continue; const ds = /DAISU/i.test(str(r[ig])), tg = /^Đã tham gia/i.test(str(r[it])); o[n].allN++; if (tg) o[n].allT++; if (ds) { o[n].dsN++; if (tg) o[n].dsT++; } }
+        checks.unshift({ id: 'hvtg', name: 'Total KH HV tham gia', src: hvN2 + ' · cột Trạng thái tham gia', steps: [{ w: 0, text: 'Hết W1 (ngày 7): nhóm Đại sứ tham gia 100% (Phướn, A5)', f: 'ds', t: 1 }, { w: wOfDay(13), text: 'Hết W2 (13/12): mỗi ĐDKD xong KH TG phủ dày, đồng ý CT Tết (100% hội viên)', f: 'allp', t: 1 }], reps: o }); } }
+      checks.push({ id: 'qr', name: 'Quét QR Ớt', src: '', steps: [{ w: weeks.length - 1, text: 'Lấy danh sách KH đã mua Ớt có QR – quét mỗi ngày, mỗi tuyến khi viếng thăm', f: 'none', t: 0 }], reps: null });
+      return { month: MK, year: YEAR, mon: MON, asOf, weeks: weeks.map(w => ({ k: w.k, label: w.label, from: w.from, to: w.to, wd: w.wd, cwd: w.cwd })), reps, items, checks };
     } catch (e) { warn.push('Không dựng được Traffic tuần: ' + (e && e.message)); return null; } })();
 
     // ===== Bonus dạng bảng chung (từ T12: chương trình thay đổi theo tháng) — đọc nguyên khối theo tiêu đề =====
