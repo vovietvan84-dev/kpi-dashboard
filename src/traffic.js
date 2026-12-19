@@ -52,6 +52,12 @@ function teamRow(M, it, reps){
 }
 function repRow(it, n){ var x = it.reps[n] || { target: 0, base: 0 }; return { target: x.target, base: x.base, cum: it.cum[n] || [] }; }
 
+// lũy kế: Trận Xanh/Vàng lấy TH chính thức KPI THÁNG; hạng mục khác lấy lũy kế tới hôm nay
+function lkOf(M, it, names){ var a = 0, t = 0; names.forEach(function(n){ var r = it.reps[n] || {}; t += r.target || 0; a += it.kpi ? (it.kpi[n] || 0) : ((it.cum[n] || [])[M.wi] || 0); }); return { a: a, t: t }; }
+function lkTd(M, it, names){ var z = lkOf(M, it, names); if (!z.t) return '<td class="fut">–</td>';
+  var p = z.a / z.t, m = 0; names.forEach(function(n){ var r = it.reps[n] || {}; m += msOf(M, it, r.target || 0, M.wi, true); });
+  var k = !m || z.a >= m ? 'ok' : z.a / m >= 0.8 ? 'mid' : 'no';
+  return '<td class="' + k + '" style="border-left:2px solid #0b3954">' + nf(z.a) + ' / ' + nf(z.t) + '<small>' + pc(p) + ' CT tháng' + (it.kpi ? ' · KPI THÁNG' : '') + '</small></td>'; }
 function render(){
   var root = document.getElementById('content'); if (!root) return;
   if (!document.getElementById('tf-css')){ var st = document.createElement('style'); st.id = 'tf-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -64,19 +70,19 @@ function render(){
     return '<td class="' + s.k + '">' + nf(s.a) + ' / ' + nf(s.m) + '<small>' + (s.k === 'ok' ? '✓ Đạt' : '✗ ' + (s.live ? 'Chưa tới mốc' : 'Chưa đạt')) + (showPct && s.m ? ' · ' + pc(s.r) : '') + '</small></td>'; };
 
   // 1. Tổng quan: hạng mục × tuần (team)
-  var ovH = '<tr><th>Hạng mục</th><th>Chỉ tiêu tháng</th>' + W.map(function(w, i){ return '<th>' + esc(w.label) + (i === M.wi ? '<br>đang chạy' : '') + '</th>'; }).join('') + '<th>ĐDKD đạt mốc ' + W[wsel].k + '</th></tr>';
+  var ovH = '<tr><th>Hạng mục</th><th>Chỉ tiêu tháng</th>' + W.map(function(w, i){ return '<th>' + esc(w.label) + (i === M.wi ? '<br>đang chạy' : '') + '</th>'; }).join('') + '<th style="border-left:2px solid #0b3954">Lũy kế đến ' + T.asOf + '/' + T.mon + '</th><th>ĐDKD đạt mốc ' + W[wsel].k + '</th></tr>';
   var ovB = T.items.map(function(x, j){
     var tr = teamRow(M, x, reps);
     var nOk = reps.filter(function(n){ var s = stat(M, x, repRow(x, n), wsel); return s.k === 'ok'; }).length, nAll = reps.filter(function(n){ return (x.reps[n] || {}).target; }).length;
     return '<tr><td><a href="#" data-tfi="' + j + '" style="color:#0b3954">' + esc(x.name) + '</a><small>' + esc(x.rule) + '</small></td><td><b>' + nf(tr.target) + '</b>' + (tr.base ? '<small>/ ' + nf(tr.base) + ' KH nền</small>' : '') + '</td>' +
-      W.map(function(_, i){ return cellHtml(stat(M, x, tr, i), true); }).join('') + '<td class="' + (nAll && nOk === nAll ? 'ok' : nOk / (nAll || 1) >= 0.5 ? 'mid' : 'no') + '">' + nOk + '/' + nAll + '</td></tr>';
+      W.map(function(_, i){ return cellHtml(stat(M, x, tr, i), true); }).join('') + lkTd(M, x, reps) + '<td class="' + (nAll && nOk === nAll ? 'ok' : nOk / (nAll || 1) >= 0.5 ? 'mid' : 'no') + '">' + nOk + '/' + nAll + '</td></tr>';
   }).join('');
 
   // 2. Khoan sâu hạng mục: Team + ĐDKD × tuần
-  var dH = '<tr><th>ĐDKD</th><th>Nền</th><th>Chỉ tiêu</th>' + W.map(function(w, i){ return '<th>' + esc(w.label) + '<br>mốc ' + pc(it.ms[i] * (it.id === 'combo' ? 0.8 : 1)) + (it.id === 'combo' ? ' KH' : '') + '</th>'; }).join('') + '<th>Còn thiếu (tháng)</th></tr>';
-  var dRow = function(name, rr, team){ var last = rr.cum[M.wi] || 0, gap = Math.max(0, rr.target - last);
-    return '<tr' + (team ? ' class="team"' : '') + '><td>' + esc(name) + '</td><td>' + (rr.base ? nf(rr.base) : '–') + '</td><td><b>' + nf(rr.target) + '</b></td>' + W.map(function(_, i){ return cellHtml(stat(M, it, rr, i), true); }).join('') + '<td>' + (gap ? nf(gap) + ' KH' : '<span class="tag ok">Xong</span>') + '</td></tr>'; };
-  var dB = (rep ? '' : dRow('TOTAL GS VĂN (' + T.reps.length + ' ĐDKD)', teamRow(M, it, reps), true)) + reps.map(function(n){ return dRow(n, repRow(it, n), false); }).join('');
+  var dH = '<tr><th>ĐDKD</th><th>Nền</th><th>Chỉ tiêu</th>' + W.map(function(w, i){ return '<th>' + esc(w.label) + '<br>mốc ' + pc(it.ms[i] * (it.id === 'combo' ? 0.8 : 1)) + (it.id === 'combo' ? ' KH' : '') + '</th>'; }).join('') + '<th style="border-left:2px solid #0b3954">Lũy kế đến ' + T.asOf + '/' + T.mon + '</th><th>Còn thiếu (tháng)</th></tr>';
+  var dRow = function(name, rr, team, names){ var last = lkOf(M, it, names).a, gap = Math.max(0, rr.target - last);
+    return '<tr' + (team ? ' class="team"' : '') + '><td>' + esc(name) + '</td><td>' + (rr.base ? nf(rr.base) : '–') + '</td><td><b>' + nf(rr.target) + '</b></td>' + W.map(function(_, i){ return cellHtml(stat(M, it, rr, i), true); }).join('') + lkTd(M, it, names) + '<td>' + (gap ? nf(gap) + ' KH' : '<span class="tag ok">Xong</span>') + '</td></tr>'; };
+  var dB = (rep ? '' : dRow('TOTAL GS VĂN (' + T.reps.length + ' ĐDKD)', teamRow(M, it, reps), true, reps)) + reps.map(function(n){ return dRow(n, repRow(it, n), false, [n]); }).join('');
 
   // 3. Bảng đạt/chưa đạt theo tuần: ĐDKD × hạng mục
   var sH = '<tr><th>ĐDKD</th>' + T.items.map(function(x){ return '<th>' + esc(x.name.replace('ASO Focus – ', '')) + '</th>'; }).join('') + '<th>Số hạng mục đạt</th></tr>';
@@ -129,7 +135,7 @@ function render(){
     (cols.length ? '<div class="panel"><div class="head"><div><h3>TRƯNG BÀY & THAM GIA · THEO DEADLINE</h3><p>Chấm theo trạng thái hiện tại trong file so với deadline (file không có ngày đăng ký/chụp) · xanh = đạt, vàng = chưa xong nhưng còn hạn, đỏ = trễ hạn</p></div><button class="btn" type="button" data-tfx="tfCk">⇩ Xuất Excel</button></div>' +
       '<div class="wrap"><table id="tfCk"><thead>' + cH + '</thead><tbody>' + cB + '</tbody></table></div><div class="note">Nguồn: ' + cSrc + '. Đếm theo số KH (mỗi cửa hàng tính 1 lần), bỏ đăng ký bị hủy/từ chối.</div></div>' : '') +
     '<div class="panel"><div class="note"><b>Cách tính:</b> lũy kế = số KH đạt điều kiện tính từ ngày 1 tới hết tuần (đơn 061 new, không tính hàng KM, bỏ đơn hủy). ' +
-    'Trận Xanh = KH có đơn Coffee, CT = 17% MCP của ĐDKD, xong hết W3. Trận Vàng = KH có đơn ' + esc((T.items.filter(function(x){ return x.id === 'tv'; })[0] || {}).sub || '') + ', 35 ASO/ĐDKD hết tháng. ' +
+    'Trận Xanh = KH có đơn Coffee, CT theo KPI THÁNG (cột CT Trận Xanh), xong hết W3. Cột Lũy kế của Trận Xanh/Vàng lấy TH chính thức sheet KPI THÁNG (có điều kiện MOQ); các ô tuần đếm theo đơn hàng 061 new. Trận Vàng = KH có đơn ' + esc((T.items.filter(function(x){ return x.id === 'tv'; })[0] || {}).sub || '') + ', 35 ASO/ĐDKD hết tháng. ' +
     'Combo OFF = KH trong danh sách Combo OFF (sheet DSKH Combo) có đơn đạt Combo OFF VIP1 (sheet Log Combo): W1 5%, W2 40%, W3 80%. ' +
     'Phủ dày = KH hội viên (sheet HV • Tracking) có PSDS, CT 80%. HV Đại sứ = mua ≥2/4 nhãn OMC, Vinacafé, Tea365, Wake up 247, CT 100%. HV VIP = DS 4 nhãn ≥250.000đ (50% mức 500.000đ), CT 74%. ' +
     'Hạng mục không có mốc tuần trong file được chia đều theo ngày làm việc tới deadline. Số đếm theo đơn hàng nên có thể lệch nhẹ với KPI THÁNG (điều kiện MOQ). ' +

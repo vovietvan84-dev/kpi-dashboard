@@ -364,10 +364,11 @@
       const items = [];
       const mcpN = {}; REPS.forEach(x => mcpN[x.name] = (outsBy[x.code] || []).length);
       const prorata = (dl) => weeks.map(w => Math.min(1, w.cwd / weeks[dl].cwd));
-      if (isTX) items.push({ id: 'tx', name: 'ASO Focus – Trận Xanh', sub: FOCUS.xanh || '', rule: '17% KH MCP có mua, xong hết tuần 3', deadline: Math.min(2, weeks.length - 1), ms: prorata(Math.min(2, weeks.length - 1)), unit: 'KH',
-        reps: Object.fromEntries(reps.map(n => [n, { base: mcpN[n], target: Math.ceil(mcpN[n] * 0.17) }])), cum: cumOf(firstBy(l => isTX(l) && l.v > 0)) });
-      if (isTV) items.push({ id: 'tv', name: 'ASO Focus – Trận Vàng', sub: FOCUS.vang || '', rule: '35 ASO / ĐDKD, hết tháng', deadline: weeks.length - 1, ms: prorata(weeks.length - 1), unit: 'KH',
-        reps: Object.fromEntries(reps.map(n => [n, { base: 0, target: 35 }])), cum: cumOf(firstBy(l => isTV(l) && l.v > 0)) });
+      const kBy = {}; KPIS.forEach(k => kBy[k.rep] = k);
+      if (isTX) items.push({ id: 'tx', name: 'ASO Focus – Trận Xanh', sub: FOCUS.xanh || '', rule: 'CT theo KPI THÁNG (' + KPIS.reduce((t, k) => t + (k.teaGreenTarget || 0), 0) + ' ASO), xong hết tuần 3', kpi: Object.fromEntries(reps.map(n => [n, (kBy[n] || {}).teaGreenActual || 0])), deadline: Math.min(2, weeks.length - 1), ms: prorata(Math.min(2, weeks.length - 1)), unit: 'KH',
+        reps: Object.fromEntries(reps.map(n => [n, { base: mcpN[n], target: Math.round((kBy[n] || {}).teaGreenTarget || 0) }])), cum: cumOf(firstBy(l => isTX(l) && l.v > 0)) });
+      if (isTV) items.push({ id: 'tv', name: 'ASO Focus – Trận Vàng', sub: FOCUS.vang || '', rule: '35 ASO / ĐDKD, hết tháng', kpi: Object.fromEntries(reps.map(n => [n, (kBy[n] || {}).homeyYellowActual || 0])), deadline: weeks.length - 1, ms: prorata(weeks.length - 1), unit: 'KH',
+        reps: Object.fromEntries(reps.map(n => [n, { base: 0, target: Math.round((kBy[n] || {}).homeyYellowTarget || 35) }])), cum: cumOf(firstBy(l => isTV(l) && l.v > 0)) });
       // Combo OFF
       const LC = A('Log Combo'); const lh = LC.findIndex(r => r && str(r[0]) === 'Mã ĐH');
       const DKc = A('DSKH Combo'); const offBase = {}; const offSet = new Set();
