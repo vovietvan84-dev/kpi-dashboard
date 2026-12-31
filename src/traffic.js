@@ -147,7 +147,7 @@ function render(){
 }
 
 function install(){
-  var nav = document.getElementById('nav'); if (!nav || !window.TRAFFIC || window.__KPI_ARCHIVE) return;
+  var nav = document.getElementById('nav'); if (!nav || !window.TRAFFIC) return;
   var btn = nav.querySelector('[data-view="traffic"]');
   if (!btn){
     btn = document.createElement('button'); btn.className = 'nav-item'; btn.setAttribute('data-view', 'traffic');

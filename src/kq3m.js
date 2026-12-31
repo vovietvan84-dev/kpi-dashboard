@@ -2,7 +2,7 @@
    Tháng đã khóa: window.KQ_HIST (src/kq-hist.json). Tháng đang theo dõi: KPI_DATA (sheet KPI THÁNG). */
 (function(){
 'use strict';
-if (window.__kqInstalled || window.__KPI_ARCHIVE) return; window.__kqInstalled = true;
+if (window.__kqInstalled || (window.__KPI_ARCHIVE && !window.KQ_HIST)) return; var DONE = !!window.__KPI_ARCHIVE; window.__kqInstalled = true;
 
 var CSS = '#kq3m{--g:#0f9d58;--y:#c98a00;--r:#c62828;--ink:#1d1b19;--mut:#6b6560;--line:#e3ddd8;--card:#fff;max-width:1560px;margin:0 auto;padding:4px 0 90px;color:var(--ink)}#kq3m *{box-sizing:border-box}' +
   '#kq3m .hero{background:linear-gradient(120deg,#123a8c,#1f5fd1 60%,#4f8af0);color:#fff;border-radius:20px;padding:20px 24px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-end;box-shadow:0 10px 28px rgba(18,58,140,.25)}' +
@@ -80,7 +80,7 @@ function render(){
   var title = 'KQ ' + M.months.map(function(m){ return 'T' + (+m.key.slice(5)); }).join(', ');
   // thẻ
   var cards = M.months.map(function(m, i){ var z = rep ? (m.data[rep] || [0, 0]) : team[i], p = z[0] ? z[1] / z[0] : 0, t = m.live && M.prog ? tone(p / M.prog) : tone(p);
-    return '<div class="card ' + t + '"><span>' + m.label + (m.live ? ' · đang chạy' : ' · đã chốt') + '</span><strong>' + pc(p) + '</strong><small>TH ' + tr(z[1]) + ' / CT ' + tr(z[0]) + ' Tr' + (m.live ? '<br>Tiến độ thời gian ' + pc(M.prog) + ' (' + M.el + '/' + M.wd + ' ngày)' : '<br>' + (z[1] >= z[0] ? 'Vượt ' + tr(z[1] - z[0]) + ' Tr' : 'Thiếu ' + tr(z[0] - z[1]) + ' Tr')) + '</small><div class="bar"><i style="width:' + Math.min(100, p * 100).toFixed(1) + '%"></i></div></div>'; }).join('');
+    return '<div class="card ' + t + '"><span>' + m.label + (m.live && !DONE ? ' · đang chạy' : ' · đã chốt') + '</span><strong>' + pc(p) + '</strong><small>TH ' + tr(z[1]) + ' / CT ' + tr(z[0]) + ' Tr' + (m.live ? '<br>Tiến độ thời gian ' + pc(M.prog) + ' (' + M.el + '/' + M.wd + ' ngày)' : '<br>' + (z[1] >= z[0] ? 'Vượt ' + tr(z[1] - z[0]) + ' Tr' : 'Thiếu ' + tr(z[0] - z[1]) + ' Tr')) + '</small><div class="bar"><i style="width:' + Math.min(100, p * 100).toFixed(1) + '%"></i></div></div>'; }).join('');
   var zt = rep ? sumRep(rep) : teamTot, pt = zt[0] ? zt[1] / zt[0] : 0, pv = pace(rep ? M.months.map(function(m){ return m.data[rep] || [0, 0]; }) : team);
   cards += '<div class="card ' + tone(pv ? pt / pv : pt) + '"><span>Tổng ' + NT + TFL + '</span><strong>' + pc(pt) + '</strong><small>TH ' + tr(zt[1]) + ' / CT ' + tr(zt[0]) + ' Tr<br>Còn lại ' + tr(Math.max(0, zt[0] - zt[1])) + ' Tr' + (live ? ' · cần đạt tới nay ' + pc(pv) : '') + '</small><div class="bar"><i style="width:' + Math.min(100, pt * 100).toFixed(1) + '%"></i></div></div>';
   // nhận định
@@ -94,7 +94,7 @@ function render(){
   }
   // bảng
   var cls = ['m0', 'm1', 'm2'];
-  var h1 = '<tr><th rowspan="2">ĐDKD</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live ? ' (đang chạy · ' + M.el + '/' + M.wd + ' ngày)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG ' + NTU + TFL.toUpperCase() + '</th></tr>';
+  var h1 = '<tr><th rowspan="2">ĐDKD</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live && !DONE ? ' (đang chạy · ' + M.el + '/' + M.wd + ' ngày)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG ' + NTU + TFL.toUpperCase() + '</th></tr>';
   var sub = '<th class="sep">CT</th><th>TH</th><th>%</th><th>Còn lại</th>';
   var h2 = '<tr>' + M.months.map(function(m, i){ return sub.replace('<th class="sep">', '<th class="sep ' + cls[i % 3] + '">'); }).join('') + sub.replace('<th class="sep">', '<th class="sep m3">') + '</tr>';
   var row = function(name, vals, tot, isTeam){
@@ -174,7 +174,7 @@ function detailHtml(M, rep, V, live, pace){
   var PR = M.months.slice(1).map(function(m, i){ return [i, i + 1]; });
   var sub = function(c, a){ return '<th class="sep ' + c + '">' + a + '</th><th>TH</th><th>%</th><th>Còn lại</th>'; };
   var ctl = isN ? 'CT' : (sel.k.t === 'rate' ? 'Nền' : 'CT');
-  var h1 = '<tr><th rowspan="2">ĐDKD</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live ? ' (đang chạy)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG 3 THÁNG</th>' + (PR.length ? '<th colspan="' + PR.length + '" class="sep m4">SO SÁNH TH</th>' : '') + '</tr>';
+  var h1 = '<tr><th rowspan="2">ĐDKD</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live && !DONE ? ' (đang chạy)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG 3 THÁNG</th>' + (PR.length ? '<th colspan="' + PR.length + '" class="sep m4">SO SÁNH TH</th>' : '') + '</tr>';
   var h2 = '<tr>' + M.months.map(function(m, i){ return sub(cls[i % 3], ctl); }).join('') + sub('m3', ctl) + PR.map(function(q, j){ return '<th class="' + (j ? '' : 'sep ') + 'm4">TH ' + mn(M.months[q[1]]) + '/' + mn(M.months[q[0]]) + '</th>'; }).join('') + '</tr>';
   var body = ents.map(function(e){
     var vals = M.months.map(function(m){ return get(sel, m, e.r); }), ok = vals.filter(Boolean);
@@ -190,7 +190,7 @@ function detailHtml(M, rep, V, live, pace){
   // ma trận % đạt
   var hmI = window.__kqHm[V]; if (hmI == null || hmI >= M.months.length) hmI = M.months.length - 1;
   var hm = M.months[hmI];
-  var mchips = '<div class="chips">' + M.months.map(function(m, i){ return '<button type="button" data-kqh="' + i + '" class="' + (i === hmI ? 'on' : '') + '">' + m.label + (m.live ? ' · đang chạy' : '') + '</button>'; }).join('') + '</div>';
+  var mchips = '<div class="chips">' + M.months.map(function(m, i){ return '<button type="button" data-kqh="' + i + '" class="' + (i === hmI ? 'on' : '') + '">' + m.label + (m.live && !DONE ? ' · đang chạy' : '') + '</button>'; }).join('') + '</div>';
   var mh = '<tr><th>ĐDKD</th>' + items.map(function(it){ return '<th style="white-space:normal;min-width:86px;text-align:center">' + esc(it.n) + '</th>'; }).join('') + '</tr>';
   var mb = ents.map(function(e){ return '<tr' + (e.team ? ' class="team"' : '') + '><td>' + esc(e.n) + '</td>' + items.map(function(it){ var r = pctTone(it.k, get(it, hm, e.r), hm.live, M.prog); return '<td style="text-align:center" class="' + (r[1] ? 'p-' + r[1] : '') + '">' + r[0] + '</td>'; }).join('') + '</tr>'; }).join('');
   var p2 = '<div class="panel"><div class="head"><div><h3>BẢNG NHIỆT % ĐẠT · ' + (isN ? 'NGÀNH HÀNG' : 'CHỈ SỐ KPI') + ' · ' + hm.label + '</h3><p>' + (isN ? '% = TH ÷ CT doanh số ngành' : '% = TH ÷ CT; LPPC ghi số dòng/đơn (màu so với CT); KH mua/MCP và ASO OFF/ON là tỷ lệ phủ, không tô màu') + (hm.live ? ' · tháng đang chạy tô màu so với tiến độ ' + pc(M.prog) : '') + '</p></div><button class="btn" type="button" id="kqHmEx">⇩ Xuất Excel</button></div>' + mchips +
@@ -218,7 +218,7 @@ function renderX(root, M, rep, V){
   var cls = ['m0', 'm1', 'm2'], title = 'KQ ' + M.months.map(function(m){ return 'T' + (+m.key.slice(5)); }).join(', ');
   var miss = M.months.filter(function(m){ return !m.has; }).map(function(m){ return m.label; });
   var pace = function(vals){ var c = 0, e = 0; M.months.forEach(function(m, i){ var z = vals[i]; c += z[0]; e += z[0] * (m.live ? M.prog : 1); }); return c ? e / c : 1; };
-  var h1 = '<tr><th rowspan="2">' + (V === 'nganh' ? 'Ngành hàng' : 'Chỉ số') + '</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live ? ' (đang chạy · ' + M.el + '/' + M.wd + ' ngày)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG 3 THÁNG</th></tr>';
+  var h1 = '<tr><th rowspan="2">' + (V === 'nganh' ? 'Ngành hàng' : 'Chỉ số') + '</th>' + M.months.map(function(m, i){ return '<th colspan="4" class="sep ' + cls[i % 3] + '">' + m.label + (m.live && !DONE ? ' (đang chạy · ' + M.el + '/' + M.wd + ' ngày)' : '') + '</th>'; }).join('') + '<th colspan="4" class="sep m3">TỔNG 3 THÁNG</th></tr>';
   var sub = function(c, a, b){ return '<th class="sep ' + c + '">' + a + '</th><th>' + b + '</th><th>%</th><th>Còn lại</th>'; };
   var body = '', rows = [], ins = [];
   if (V === 'nganh'){
@@ -295,7 +295,7 @@ function exportTable(name, sel){
 function exportXlsx(M, reps, team, teamTot, sumRep, rep, title){
   var go = function(){
     var hdr1 = ['ĐDKD'], hdr2 = [''];
-    M.months.forEach(function(m){ hdr1.push(m.label + (m.live ? ' (đang chạy)' : ''), '', '', ''); hdr2.push('CT (Tr)', 'TH (Tr)', '%', 'Còn lại (Tr)'); });
+    M.months.forEach(function(m){ hdr1.push(m.label + (m.live && !DONE ? ' (đang chạy)' : ''), '', '', ''); hdr2.push('CT (Tr)', 'TH (Tr)', '%', 'Còn lại (Tr)'); });
     hdr1.push('Tổng ' + M.months.length + ' tháng' + (M.tfl || ''), '', '', ''); hdr2.push('CT (Tr)', 'TH (Tr)', '%', 'Còn lại (Tr)');
     var r = function(z){ return [+(z[0] / 1e6).toFixed(1), +(z[1] / 1e6).toFixed(1), z[0] ? +(z[1] / z[0]).toFixed(4) : 0, +((z[0] - z[1]) / 1e6).toFixed(1)]; };
     var rows = [hdr1, hdr2];

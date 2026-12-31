@@ -98,7 +98,8 @@ writeSite(OUT, html);
 archives.forEach(a => {
   const ad = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ARCH_DIR, a.file))).toString('utf8'));
   const meta = { label: a.label, updated: ad.info.today, home: '../' };
-  writeSite(path.join(OUT, a.dir), makeHtml(ad, 'window.__KPI_ARCHIVE=' + js(meta) + ';window.__KPI_MONTH_NAV=' + js(navFor(a.key, '../')) + ';'));
+  const kqh = (() => { if (a.key < '2026-12') return ''; const H = JSON.parse(read('kq-hist.json')); H.months = Object.fromEntries(Object.entries(H.months).filter(([k]) => k < a.key)); return 'window.KQ_HIST=' + js(H) + ';'; })();
+  writeSite(path.join(OUT, a.dir), makeHtml(ad, 'window.__KPI_ARCHIVE=' + js(meta) + ';window.__KPI_MONTH_NAV=' + js(navFor(a.key, '../')) + ';' + kqh));
   console.log('Bản lưu:', a.label, '→', a.dir + '/', '(dữ liệu ' + ad.info.today + ')');
 });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
